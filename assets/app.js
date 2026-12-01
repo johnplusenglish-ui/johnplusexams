@@ -512,7 +512,7 @@ function reader(user){
       });
       DB.saveMarks(id, rows);
     });
-    var s = document.createElement('script'); s.src = '/assets/paper-engine.js?v=442d7a1c'; document.body.appendChild(s);
+    var s = document.createElement('script'); s.src = '/assets/paper-engine.js?v=882dc111'; document.body.appendChild(s);
   }).catch(function(){
     gate.innerHTML = '';
     gate.appendChild(document.createTextNode('This paper is part of a pack your account does not have yet. '));
@@ -522,8 +522,16 @@ function reader(user){
 }
 
 /* ---------- My Mistakes ---------- */
-var CONTR = [[/\bcan't\b/g, 'cannot'], [/\bwon't\b/g, 'will not'], [/n't\b/g, ' not'], [/'d\b/g, ' had'], [/'ll\b/g, ' will'], [/'ve\b/g, ' have'], [/'re\b/g, ' are'], [/'m\b/g, ' am']];
+var CONTR = [[/\bcan't\b/g, 'cannot'], [/\bwon't\b/g, 'will not'], [/n't\b/g, ' not'], [/'ll\b/g, ' will'], [/'ve\b/g, ' have'], [/'re\b/g, ' are'], [/'m\b/g, ' am']];
 function norm(s){ s = String(s || '').toLowerCase().replace(/[‘’]/g, "'").replace(/\|/g, ' '); CONTR.forEach(function(c){ s = s.replace(c[0], c[1]); }); return s.replace(/[.,!?;:]/g, ' ').replace(/\s+/g, ' ').trim(); }
+/* 'd is had or would, and only the sentence says which, so both are tried and the better mark counts. */
+function dForms(s){
+  s = String(s || '').replace(/[‘’]/g, "'");
+  var n = Math.min((s.match(/'d\b/gi) || []).length, 3), out = [];
+  for(var m = 0; m < (1 << n); m++){ var k = 0; out.push(s.replace(/'d\b/gi, function(x){ var w = k < n ? ((m >> k) & 1 ? ' would' : ' had') : ' had'; k++; return w; })); }
+  return out;
+}
+function same(a, v){ var A = dForms(a).map(norm); return dForms(v).some(function(x){ return A.indexOf(norm(x)) >= 0; }); }
 function accepted(pk, it){
   if(pk === 'part1') return [it.options[it.answer]];
   if(pk === 'part4') return [it.answer].concat(it.alts || []);
@@ -667,7 +675,7 @@ function card(m, t, p, it, onFixed){
   chk.addEventListener('click', function(){
     var v = pk === 'part1' ? (picked ? it.options[picked] : '') : (input ? input.value : '');
     if(!String(v).trim()){ if(input) input.focus(); return; }
-    var ok = accepted(pk, it).some(function(a){ return norm(a) === norm(v); });
+    var ok = accepted(pk, it).some(function(a){ return same(a, v); });
     reveal(ok);
     if(ok){ DB.resolve(m.paper_id, it.q); chk.disabled = true; show.disabled = true; box.classList.add('fixed');
       if(input){ input.readOnly = true; } if(choice) choice.classList.add('right');

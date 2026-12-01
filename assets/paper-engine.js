@@ -33,9 +33,22 @@ function norm(s){
   return s.replace(/[.,;:!?"|]/g, ' ').replace(/\bcan not\b/g, 'cannot').replace(/\s+/g, ' ').trim();
 }
 function markWord(it, text){ var c = low(text); if(!c) return 0; return list(it.answer).some(function(a){ return low(a) === c; }) ? 1 : 0; }
+/* 'd is had or would, and only the sentence says which, so both are tried and the better mark counts. */
+function dForms(s){
+  s = String(s || '').replace(/[‘’]/g, "'");
+  var n = Math.min((s.match(/'d\b/gi) || []).length, 3), out = [];
+  for(var m = 0; m < (1 << n); m++){ var k = 0; out.push(s.replace(/'d\b/gi, function(x){ var w = k < n ? ((m >> k) & 1 ? ' would' : ' had') : ' had'; k++; return w; })); }
+  return out;
+}
 function markK(it, text){
+  var best = 0;
+  dForms(text).forEach(function(t){ best = Math.max(best, markK1(it, t)); });
+  return best;
+}
+function markK1(it, text){
   var c = norm(text); if(!c) return 0;
-  var acc = [it.answer].concat(it.alts || []), best = 0;
+  var acc = [], best = 0;
+  [it.answer].concat(it.alts || []).forEach(function(x){ acc = acc.concat(dForms(x)); });
   for(var i = 0; i < acc.length; i++){
     if(c === norm(acc[i])) return 2;
     var h = acc[i].split('|');
