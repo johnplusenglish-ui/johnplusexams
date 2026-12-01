@@ -79,11 +79,17 @@ main{max-width:var(--wide);margin:0 auto;padding:22px 16px 60px}
 .orow{display:grid;grid-template-columns:2rem minmax(0,1fr);gap:0 8px;align-items:center}
 .orow .no{font-weight:var(--w6)}
 .ochoices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.opt{appearance:none;font:var(--w4) 1rem/1.25 "Helvetica Neue",Helvetica,Arial,sans-serif;min-height:44px;padding:8px 10px;border:1px solid #8D93A5;border-radius:8px;background:#fff;color:var(--ink);cursor:pointer;text-align:left;min-width:0;overflow-wrap:break-word}
-.opt b{font-weight:var(--w6);margin-right:6px}
-.opt[aria-pressed="true"]{border:2px solid var(--ink);font-weight:var(--w6)}
-.opt.right{border:2px solid var(--sea-d);color:var(--sea-d);font-weight:var(--w6)}
-.opt.wrong{border:2px solid var(--coral-d);color:var(--coral-text)}
+.opt{appearance:none;cursor:pointer;display:flex;align-items:center;gap:6px;min-height:44px;padding:4px 2px;text-align:left;border:0;border-radius:0;background:none;color:var(--ink);font:var(--w4) 1rem/1.25 "Helvetica Neue",Helvetica,Arial,sans-serif;min-width:0;overflow-wrap:break-word}
+/* The letter sits in a small circle that rings when chosen, as on the class-test pages. */
+.opt b{flex:none;display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;border:1.5px solid transparent;font-weight:var(--w6);margin:0}
+@media (hover:hover){.opt:hover b{border-color:#B9BFCB}}
+.opt:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+.opt[aria-pressed="true"]{font-weight:var(--w6)}
+.opt[aria-pressed="true"] b{border-color:var(--ink)}
+.opt.right{color:var(--sea-d);font-weight:var(--w6)}
+.opt.right b{border:2px solid var(--sea-d);color:var(--sea-d)}
+.opt.wrong{color:var(--coral-text)}
+.opt.wrong b{border:2px solid var(--coral-d);color:var(--coral-text)}
 .opt:disabled{cursor:default}
 
 .q{display:grid;grid-template-columns:2.4rem minmax(0,1fr);gap:0 8px;margin:0 0 30px}
@@ -193,6 +199,7 @@ main{max-width:var(--wide);margin:0 auto;padding:22px 16px 60px}
   .orow{grid-template-columns:1.6rem minmax(0,1fr);break-inside:avoid}
   .ochoices{gap:0 6px}
   .opt{font-size:12pt;border:0 !important;color:#000 !important;font-weight:400 !important;min-height:0;padding:1px 2px;background:none}
+  .opt b{width:auto;height:auto;border:0 !important;margin-right:4px}
   .q{margin:0 0 16px;break-inside:avoid}
   .q .no{font-size:12.5pt}
   .first{font-size:12.5pt;margin:0 0 6px}
