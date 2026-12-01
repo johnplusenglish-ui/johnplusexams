@@ -669,7 +669,11 @@ function card(m, t, p, it, onFixed){
     if(!String(v).trim()){ if(input) input.focus(); return; }
     var ok = accepted(pk, it).some(function(a){ return norm(a) === norm(v); });
     reveal(ok);
-    if(ok){ DB.resolve(m.paper_id, it.q); chk.disabled = true; box.style.opacity = '.6'; if(onFixed) onFixed(); }
+    if(ok){ DB.resolve(m.paper_id, it.q); chk.disabled = true; show.disabled = true; box.classList.add('fixed');
+      if(input){ input.readOnly = true; } if(choice) choice.classList.add('right');
+      Array.prototype.forEach.call(box.querySelectorAll('.opts .opt'), function(x){ x.disabled = true; });
+      if(!box.querySelector('.done')) box.firstChild.appendChild(el('span', 'done', 'Fixed'));
+      if(onFixed) onFixed(); }
   });
   show.addEventListener('click', function(){ reveal(false); });
   if(input) input.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); chk.click(); } });

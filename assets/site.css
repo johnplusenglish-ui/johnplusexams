@@ -171,6 +171,13 @@ details p{margin-top:8px;color:var(--soft);max-width:var(--read)}
 .mist .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .mist .was{font-size:.9rem;color:var(--coral-text)}
 .mist .fix{font-size:.95rem;color:var(--sea-d)}
+/* A mistake answered correctly: stays at full strength, marked with a sea-green edge and a Fixed tag. */
+.mist.fixed{border-left:3px solid var(--sea-d);padding-left:14px}
+.mist .done{display:inline-block;margin-left:10px;font:600 .78rem/1 var(--text);letter-spacing:0;padding:5px 9px;border-radius:999px;background:var(--sea-tint);color:var(--sea-d)}
+.mist.fixed .ctx input{border-bottom:2px solid var(--sea-d);background:var(--sea-tint);color:var(--sea-d)}
+.mist.fixed .fix{color:var(--ink)}
+.mist.fixed .opts .opt{cursor:default}
+.mist.fixed .opts .opt.on{border-color:var(--sea-d);background:var(--sea-tint)}
 .keyword{display:inline-block;border:1.5px solid var(--ink);padding:2px 12px;font-weight:700;letter-spacing:.05em}
 .empty{text-align:center;color:var(--soft);padding:30px 10px}
 .mist .opts .opt{appearance:none;background:#fff;color:var(--ink);text-align:left;cursor:pointer;font:400 .95rem/1.25 "Helvetica Neue",Helvetica,Arial,sans-serif;min-height:44px}
