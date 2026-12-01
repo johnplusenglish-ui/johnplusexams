@@ -141,6 +141,18 @@ main{max-width:var(--wide);margin:0 auto;padding:22px 16px 60px}
 .keysheet .bar2{color:var(--soft);font-weight:var(--w4);padding:0 6px}
 .keysheet .m,.keysheet .alt{font-size:.9375rem;color:var(--soft)}
 
+/* Part 3 on wide screens: the capital words sit in a right-hand column on their gap's own line, as on the real
+   paper, so a gap never drags its word onto the next line. With no "top", an absolute box keeps its own line. */
+.rw{display:none}
+.text p,.first,.second{text-wrap:pretty}
+@media screen and (min-width:700px){
+  .rw{display:inline}
+  .rn{display:none}
+  .p-part3 .text{position:relative;padding-right:8.6em}
+  .p-part3 .text .stem:not(.inl){position:absolute;right:0;width:7.3rem;border:0;padding:0;margin:0;text-align:left;line-height:2.390625rem;white-space:nowrap}
+  .p-part3 .text .stem.up{transform:translateY(-.6rem);font-size:.8125rem}
+  .p-part3 .text .stem.dn{transform:translateY(.6rem);font-size:.8125rem}
+}
 @media (max-width:560px){
   main{padding:0 0 40px}
   .sheet{border-left:0;border-right:0;padding:20px 16px;margin:0 0 14px}
@@ -174,7 +186,9 @@ main{max-width:var(--wide);margin:0 auto;padding:22px 16px 60px}
   .exline{font-size:11.5pt;margin:2px 0 8px}
   .ttl{font-size:13.5pt;margin:12px 0 6px}
   .text p{font-size:12.5pt;line-height:2.2;margin:0 0 8px}
-  .gap,.slot{background:transparent !important;border-bottom:1.5px dotted #000 !important;color:transparent !important}
+  /* Dots drawn as a row of small round marks: a dotted border prints as a grey smear. */
+  .gap,.slot{border-bottom:0 !important;color:transparent !important;-webkit-print-color-adjust:exact;print-color-adjust:exact;
+    background:radial-gradient(circle,#000 .55pt,transparent .7pt) left bottom/3.4pt 2.2pt repeat-x !important}
   .gap{width:5.5em}.gap.wide{width:15em}
   .stem{font-size:10.5pt}
   .opts{margin:10px 0 0;gap:2px}
@@ -230,7 +244,7 @@ main{max-width:var(--wide);margin:0 auto;padding:22px 16px 60px}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.min.js"></script>
 <script src="/assets/config.js"></script>
-<script src="/assets/app.js?v=0f2efd96"></script>
+<script src="/assets/app.js?v=7384b74b"></script>
 
 </body>
 </html>

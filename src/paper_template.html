@@ -139,6 +139,18 @@ main{max-width:var(--wide);margin:0 auto;padding:22px 16px 60px}
 .keysheet .bar2{color:var(--soft);font-weight:var(--w4);padding:0 6px}
 .keysheet .m,.keysheet .alt{font-size:.9375rem;color:var(--soft)}
 
+/* Part 3 on wide screens: the capital words sit in a right-hand column on their gap's own line, as on the real
+   paper, so a gap never drags its word onto the next line. With no "top", an absolute box keeps its own line. */
+.rw{display:none}
+.text p,.first,.second{text-wrap:pretty}
+@media screen and (min-width:700px){
+  .rw{display:inline}
+  .rn{display:none}
+  .p-part3 .text{position:relative;padding-right:8.6em}
+  .p-part3 .text .stem:not(.inl){position:absolute;right:0;width:7.3rem;border:0;padding:0;margin:0;text-align:left;line-height:2.390625rem;white-space:nowrap}
+  .p-part3 .text .stem.up{transform:translateY(-.6rem);font-size:.8125rem}
+  .p-part3 .text .stem.dn{transform:translateY(.6rem);font-size:.8125rem}
+}
 @media (max-width:560px){
   main{padding:0 0 40px}
   .sheet{border-left:0;border-right:0;padding:20px 16px;margin:0 0 14px}
@@ -172,7 +184,9 @@ main{max-width:var(--wide);margin:0 auto;padding:22px 16px 60px}
   .exline{font-size:11.5pt;margin:2px 0 8px}
   .ttl{font-size:13.5pt;margin:12px 0 6px}
   .text p{font-size:12.5pt;line-height:2.2;margin:0 0 8px}
-  .gap,.slot{background:transparent !important;border-bottom:1.5px dotted #000 !important;color:transparent !important}
+  /* Dots drawn as a row of small round marks: a dotted border prints as a grey smear. */
+  .gap,.slot{border-bottom:0 !important;color:transparent !important;-webkit-print-color-adjust:exact;print-color-adjust:exact;
+    background:radial-gradient(circle,#000 .55pt,transparent .7pt) left bottom/3.4pt 2.2pt repeat-x !important}
   .gap{width:5.5em}.gap.wide{width:15em}
   .stem{font-size:10.5pt}
   .opts{margin:10px 0 0;gap:2px}
@@ -433,17 +447,43 @@ function part4(p){
   return d;
 }
 
+/* Part 3, wide screens: two words that land on one line are stacked; three or more go back beside their gaps. */
+function p3tidy(){
+  var all = Array.prototype.slice.call(document.querySelectorAll('.p-part3 .text .stem'));
+  all.forEach(function(x){ x.classList.remove('up','dn','inl'); });
+  if(!all.length || !window.matchMedia || !window.matchMedia('screen and (min-width:700px)').matches) return;
+  for(var pass = 0; pass < 4; pass++){
+    var rows = [], again = false;
+    all.forEach(function(x){
+      x.classList.remove('up','dn'); if(x.classList.contains('inl')) return;
+      var y = x.getBoundingClientRect().top + window.pageYOffset, row = null;
+      rows.forEach(function(r){ if(Math.abs(r.y - y) < 6) row = r; });
+      if(row) row.els.push(x); else rows.push({y: y, els: [x]});
+    });
+    rows.forEach(function(r){
+      if(r.els.length === 2){ r.els[0].classList.add('up'); r.els[1].classList.add('dn'); }
+      else if(r.els.length > 2){ r.els.forEach(function(x){ x.classList.add('inl'); }); again = true; }
+    });
+    if(!again) break;
+  }
+}
+var p3timer = 0;
+window.addEventListener('resize', function(){ clearTimeout(p3timer); p3timer = setTimeout(p3tidy, 120); });
+
 function render(){
   var t = cur(), paper = document.getElementById('paper'); paper.textContent = '';
   parts(t).forEach(function(pk, i){
-    var p = t[pk], sh = el('article', 'sheet'); sh.setAttribute('aria-label', NAMES[pk]);
+    var p = t[pk], sh = el('article', 'sheet p-' + pk); sh.setAttribute('aria-label', NAMES[pk]);
     if(i === 0) sh.appendChild(brandTop());
     var h = head(i === 0 ? (DATA.title || 'Reading and Use of English') + ', ' + NAMES[pk] : NAMES[pk], subline(), i === 0 ? 'h1' : 'h2');
     if(i === 0){ h.firstChild.id = 'paper-title'; h.firstChild.tabIndex = -1; }
     sh.appendChild(h);
     if(pk === 'part4'){ sh.appendChild(part4(p)); }
     else {
-      var r = el('div', 'rubric'); r.appendChild(el('p', null, RUB[pk].replace(/^For questions \d+ to \d+/, 'For questions ' + qrange(p)))); sh.appendChild(r);
+      var r = el('div', 'rubric'), rp = el('p'), rt = RUB[pk].replace(/^For questions \d+ to \d+/, 'For questions ' + qrange(p)).split('after each gap');
+      rp.appendChild(document.createTextNode(rt[0]));
+      if(rt.length > 1){ rp.appendChild(el('span', 'rn', 'after each gap')); rp.appendChild(el('span', 'rw', 'at the end of the line')); rp.appendChild(document.createTextNode(rt[1])); }
+      r.appendChild(rp); sh.appendChild(r);
       var e = exampleLine(pk, p); if(e) sh.appendChild(e);
       if(p.title) sh.appendChild(el('p', 'ttl', p.title));
       sh.appendChild(passage(pk, p));
@@ -457,7 +497,7 @@ function render(){
     sh.appendChild(sheetFoot());
     paper.appendChild(sh);
   });
-  renderKey();
+  renderKey(); p3tidy();
   document.getElementById('score').textContent = '';
   syncBar();
 }
@@ -562,7 +602,7 @@ function yourText(pk, it, v){
 }
 /* After a part is checked: each question with the student's answer, the right one and the explanation, wrong ones marked. */
 /* A gap keeps its printed width but grows when the answer in it is longer, so a revealed answer is never cut off. */
-function fitGap(g){ g.style.width = ''; if(g.scrollWidth > g.clientWidth + 1) g.style.width = (g.scrollWidth + 14) + 'px'; }
+function fitGap(g){ clearTimeout(p3timer); p3timer = setTimeout(p3tidy, 120); g.style.width = ''; if(g.scrollWidth > g.clientWidth + 1) g.style.width = (g.scrollWidth + 14) + 'px'; }
 function showExps(pk, marks){
   var t = cur(), box = document.getElementById('ex-' + pk); if(!box) return;
   box.textContent = '';
