@@ -1,7 +1,8 @@
 // Stripe webhook: when a Checkout payment completes, give that email 12 months of the pack it bought.
 // Works with Stripe Managed Payments (Stripe as merchant of record) and ordinary Stripe Payment Links.
 // Deploy:  supabase functions deploy stripe-webhook --no-verify-jwt
-// Secrets: supabase secrets set STRIPE_WEBHOOK_SECRET=whsec_... STRIPE_LINKS='{"plink_123":"c1"}'
+// Secrets: supabase secrets set STRIPE_WEBHOOK_SECRET=whsec_... STRIPE_LINKS='{"plink_123":"c1","plink_456":"c1,b2,c2"}'
+//          A link mapped to several products (comma-separated) is a bundle: one row per product, order_id "<payment>:<product>".
 //          STRIPE_WEBHOOK_SECRET_LIVE=whsec_... (optional second secret, so sandbox and live destinations both work)
 // In Stripe: Developers > Webhooks > Add endpoint https://<project>.supabase.co/functions/v1/stripe-webhook,
 // events checkout.session.completed and charge.refunded.
@@ -50,17 +51,23 @@ Deno.serve(async (req) => {
   const obj = event?.data?.object ?? {};
 
   if (event.type === "checkout.session.completed" && obj.payment_status === "paid") {
-    const product = LINKS[String(obj.payment_link ?? "")] ?? obj.metadata?.product;
+    const products = String(LINKS[String(obj.payment_link ?? "")] ?? obj.metadata?.product ?? "").split(",").map((p) => p.trim()).filter(Boolean);
     const email = String(obj.customer_details?.email ?? obj.customer_email ?? "").trim().toLowerCase();
-    if (!product || !email) return new Response("unknown product or no email", { status: 200 });
+    if (!products.length || !email) return new Response("unknown product or no email", { status: 200 });
     const expires = new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString();
     const orderId = String(obj.payment_intent ?? obj.id);
-    const { error } = await db.from("entitlements").upsert({ email, product, expires_at: expires, order_id: orderId }, { onConflict: "order_id" });
+    const rows = products.map((product) => ({ email, product, expires_at: expires, order_id: products.length > 1 ? `${orderId}:${product}` : orderId }));
+    const { error } = await db.from("entitlements").upsert(rows, { onConflict: "order_id" });
     if (error) return new Response(error.message, { status: 500 });
     return new Response("ok", { status: 200 });
   }
   if (event.type === "charge.refunded" && obj.refunded) {
-    const { error } = await db.from("entitlements").update({ expires_at: new Date().toISOString() }).eq("order_id", String(obj.payment_intent ?? ""));
+    const pi = String(obj.payment_intent ?? "");
+    if (!pi) return new Response("no payment intent", { status: 200 });
+    const now = new Date().toISOString();
+    const one = await db.from("entitlements").update({ expires_at: now }).eq("order_id", pi);
+    const many = await db.from("entitlements").update({ expires_at: now }).like("order_id", `${pi}:%`);
+    const error = one.error ?? many.error;
     if (error) return new Response(error.message, { status: 500 });
     return new Response("refunded", { status: 200 });
   }

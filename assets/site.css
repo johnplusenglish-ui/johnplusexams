@@ -114,6 +114,7 @@ figcaption{font-size:.875rem;color:var(--soft);margin-top:8px}
 .price{display:flex;flex-direction:column;gap:14px;min-width:0}
 .price .amount{font:700 2.4rem/1 var(--head);letter-spacing:-.02em}
 .price .amount small{font:500 .95rem/1 var(--text);color:var(--soft);margin-left:6px;letter-spacing:0}
+.grid3 .price .amount small{display:block;margin:8px 0 0}
 .price.featured{outline:2px solid var(--ink)}
 .price .foot{margin-top:auto}
 .note{background:var(--sun-tint);color:var(--sun-text);border-radius:8px;padding:10px 14px;font-size:.9rem}

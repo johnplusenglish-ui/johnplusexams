@@ -4,6 +4,7 @@ window.JPX = {
   supabaseUrl: "https://xlwxlzvnkeuvbinushoa.supabase.co",
   supabaseAnonKey: "sb_publishable_okonSwF5-yoM3iPP2WIe_w_SiArcbnG",
   checkout: {
-    "c1": ""
+    "c1": "",
+    "all": ""
   }
 };
