@@ -1,0 +1,377 @@
+{
+ "title": "Reading and Use of English",
+ "slug": "uoe-c1-sample",
+ "tests": [
+  {
+   "name": "Test 1",
+   "part1": {
+    "title": "Crows never forget a face",
+    "text": "In 2006, a team of wildlife scientists in Seattle {{0}} out to discover whether crows could {{1}} between individual human faces. Wearing rubber masks, the researchers caught seven birds on the university campus, fitted them with identification rings and then released them unharmed.\n\nThe crows had clearly not forgiven them. For years afterwards, anyone who walked across the campus in one of the masks was met by birds {{2}} overhead and screaming furiously. Remarkably, the hostility spread well beyond the seven that had been caught. Young crows that had never seen the trap joined in, which suggests that the birds had {{3}} the information to their young and their neighbours. Meanwhile, people in a different mask were {{4}} entirely alone.\n\nThe study is now seen as one of the clearest {{5}} that crows remember individual people, and it has added to their {{6}} for intelligence. There is a practical {{7}} in all this, too: upset a crow, and its whole community may hold a {{8}} against you for years.",
+    "example": {
+     "options": {
+      "A": "set",
+      "B": "put",
+      "C": "made",
+      "D": "got"
+     },
+     "answer": "A"
+    },
+    "items": [
+     {
+      "q": 1,
+      "options": {
+       "A": "recognise",
+       "B": "identify",
+       "C": "distinguish",
+       "D": "notice"
+      },
+      "answer": "C",
+      "category": "dependent preposition",
+      "tests": "distinguish between",
+      "why": "recognise, identify and notice all take a direct object and are never followed by between",
+      "explain": "We **distinguish between** two or more things when we can see how they are different. 'between' straight after the gap is the clue."
+     },
+     {
+      "q": 2,
+      "options": {
+       "A": "circling",
+       "B": "rotating",
+       "C": "spinning",
+       "D": "rolling"
+      },
+      "answer": "A",
+      "category": "meaning precision",
+      "tests": "birds circling overhead",
+      "why": "rotating and spinning mean turning round on the spot, and rolling means turning over along a surface",
+      "explain": "Birds that are **circling** fly round and round in the air above something. 'overhead' shows they are flying above the person."
+     },
+     {
+      "q": 3,
+      "options": {
+       "A": "taken in",
+       "B": "put off",
+       "C": "carried out",
+       "D": "passed on"
+      },
+      "answer": "D",
+      "category": "phrasal verb",
+      "tests": "pass on information to someone",
+      "why": "take in means understand or deceive, put off means discourage or delay, and carry out means perform a task",
+      "explain": "When you **pass on** information **to** someone, you give them what you know. The young birds learned about the mask from the others."
+     },
+     {
+      "q": 4,
+      "options": {
+       "A": "let",
+       "B": "left",
+       "C": "kept",
+       "D": "held"
+      },
+      "answer": "B",
+      "category": "fixed phrase",
+      "tests": "leave someone alone",
+      "why": "let alone is a different phrase meaning and certainly not, and we do not say kept alone or held alone in this sense",
+      "explain": "**Leave someone alone** means not bother or attack them. 'Meanwhile' shows the contrast with the people in the first mask."
+     },
+     {
+      "q": 5,
+      "options": {
+       "A": "displays",
+       "B": "exhibitions",
+       "C": "performances",
+       "D": "demonstrations"
+      },
+      "answer": "D",
+      "category": "meaning precision",
+      "tests": "a demonstration that something is true",
+      "why": "displays, exhibitions and performances are things put on for people to watch, and none of them can be followed by that to mean proof",
+      "explain": "A **demonstration that** something is true is clear evidence of it. Here it is evidence 'that crows remember individual people'."
+     },
+     {
+      "q": 6,
+      "options": {
+       "A": "prestige",
+       "B": "reputation",
+       "C": "status",
+       "D": "standing"
+      },
+      "answer": "B",
+      "category": "collocation",
+      "tests": "a reputation for a quality",
+      "why": "prestige, status and standing describe a position in society and are not followed by for and a quality",
+      "explain": "A **reputation for** something is what people generally believe about you. Crows are known 'for intelligence'."
+     },
+     {
+      "q": 7,
+      "options": {
+       "A": "signal",
+       "B": "alarm",
+       "C": "warning",
+       "D": "alert"
+      },
+      "answer": "C",
+      "category": "meaning precision",
+      "tests": "a warning as advice to be careful",
+      "why": "a signal, an alarm and an alert tell you that something is happening now; they are not advice about what to avoid",
+      "explain": "A **warning** tells you about a possible danger so you can avoid it. The sentence goes on to give the advice: do not 'upset a crow'."
+     },
+     {
+      "q": 8,
+      "options": {
+       "A": "grudge",
+       "B": "dislike",
+       "C": "spite",
+       "D": "envy"
+      },
+      "answer": "A",
+      "category": "collocation",
+      "tests": "hold a grudge against someone",
+      "why": "we feel a dislike for someone or act out of spite or envy, but only a grudge is held against someone",
+      "explain": "To **hold a grudge against** someone is to stay angry with them for a long time because of something they did. 'hold a' and 'against you' are the clues."
+     }
+    ]
+   },
+   "part2": {
+    "title": "A gentleman's umbrella",
+    "text": "Today it is hard to imagine a rainy London street {{0}} umbrellas, yet in the 1750s a man who carried one was likely to be laughed at. Umbrellas had been in use for centuries in China, but in Britain they were seen {{9}} something that only women carried, and a gentleman caught in a shower was expected to hire a carriage {{10}} of getting wet.\n\nThe man we have to thank {{11}} changing all this is Jonas Hanway, a merchant and traveller. Hanway, {{12}} seen umbrellas being used in Persia, could see no reason to get soaked in his own city. For some thirty years he carried one through the streets whatever the weather, {{13}} though passers-by shouted insults at him. Coach drivers, who depended on wet pedestrians for their living, were particularly hostile.\n\nBy the time Hanway died in 1786, however, the habit had begun to {{14}} hold, and within a generation umbrellas were {{15}} longer a joke. Few people could have predicted {{16}} quickly they would become an essential part of the British gentleman's wardrobe.",
+    "example": {
+     "answer": "without"
+    },
+    "items": [
+     {
+      "q": 9,
+      "answer": [
+       "as"
+      ],
+      "category": "dependent preposition",
+      "tests": "be seen as",
+      "explain": "We **see something as** something when that is how we think of it. Umbrellas were thought of as a woman's thing."
+     },
+     {
+      "q": 10,
+      "answer": [
+       "instead"
+      ],
+      "category": "fixed phrase",
+      "tests": "instead of + -ing",
+      "explain": "**Instead of + -ing** gives the thing that does not happen: a gentleman took a carriage and did not get wet. 'of getting' after the gap completes the phrase."
+     },
+     {
+      "q": 11,
+      "answer": [
+       "for"
+      ],
+      "category": "dependent preposition",
+      "tests": "thank someone for + -ing",
+      "explain": "We **thank someone for** what they did. 'thank' before the gap and 'changing' after it show the pattern."
+     },
+     {
+      "q": 12,
+      "answer": [
+       "having"
+      ],
+      "category": "auxiliary",
+      "tests": "having + past participle for an earlier action",
+      "explain": "**Having seen** means because he had already seen. It tells us what happened first: he saw umbrellas in Persia, then used one in London."
+     },
+     {
+      "q": 13,
+      "answer": [
+       "even"
+      ],
+      "category": "linker",
+      "tests": "even though for a strong contrast",
+      "explain": "**Even though** introduces a strong contrast: people shouted at him, but he still carried his umbrella. 'though' after the gap is the clue."
+     },
+     {
+      "q": 14,
+      "answer": [
+       "take"
+      ],
+      "category": "verb in a fixed phrase",
+      "tests": "take hold",
+      "explain": "When a habit or idea **takes hold**, it starts to become common and accepted. 'begun to' before the gap needs a verb."
+     },
+     {
+      "q": 15,
+      "answer": [
+       "no"
+      ],
+      "category": "negative",
+      "tests": "no longer",
+      "explain": "**No longer** means not any more. Umbrellas used to be a joke, as the first sentence says, but they stopped being one."
+     },
+     {
+      "q": 16,
+      "answer": [
+       "how"
+      ],
+      "category": "relative pronoun",
+      "tests": "how + adverb after predict",
+      "explain": "**How quickly** asks about the speed of the change. Nobody expected umbrellas to become normal so fast."
+     }
+    ]
+   },
+   "part3": {
+    "title": "The four-day week",
+    "text": "In 2022, more than sixty British companies took part in a six-month {{0}} of the four-day week. Staff worked one day fewer but kept their full salary, on condition that they remained just as {{17}} as before. When the scheme was announced, many {{18}} feared that deadlines would be missed and customers left waiting, but in most cases these concerns proved {{19}} in practice.\n\nBy the end of the six months, revenue had stayed roughly the same, while the number of days lost to illness had fallen {{20}} at most of the firms. Employees reported better sleep and lower levels of stress, and job {{21}} went up considerably. Perhaps most tellingly, the great majority of the firms chose to keep the new arrangement, a result which is likely to {{22}} the case for shorter hours.\n\nEconomists, however, remain {{23}} about the results. The companies volunteered to take part, they point out, so they were probably the ones most likely to succeed. Whether a shorter week would work in hospitals, schools or factories, where {{24}} is limited by long shifts and fixed opening hours, is another question altogether.",
+    "example": {
+     "stem": "TRY",
+     "answer": "trial"
+    },
+    "items": [
+     {
+      "q": 17,
+      "stem": "PRODUCE",
+      "answer": [
+       "productive"
+      ],
+      "change": "verb to adjective, -uce becomes -uctive",
+      "tests": "adjective after just as",
+      "explain": "'just as ... as before' needs an adjective. Produce becomes **productive**: staff had to get the same amount of work done."
+     },
+     {
+      "q": 18,
+      "stem": "MANAGE",
+      "answer": [
+       "managers"
+      ],
+      "change": "verb to person noun, plural",
+      "tests": "plural person noun after many",
+      "explain": "'Many' before the gap and 'feared' after it need people, so we use the person noun in the plural: **managers**."
+     },
+     {
+      "q": 19,
+      "stem": "FOUND",
+      "answer": [
+       "unfounded"
+      ],
+      "change": "verb to adjective, negative prefix",
+      "tests": "negative adjective after proved",
+      "explain": "'but' shows the fears were wrong, so we need a negative adjective. **Unfounded** means not based on facts."
+     },
+     {
+      "q": 20,
+      "stem": "DRAMA",
+      "answer": [
+       "dramatically"
+      ],
+      "change": "noun to adverb, -atic and -ally",
+      "tests": "adverb after had fallen",
+      "explain": "'had fallen' needs an adverb to say how much. Drama becomes dramatic and then **dramatically**, with -ally, not -ly."
+     },
+     {
+      "q": 21,
+      "stem": "SATISFY",
+      "answer": [
+       "satisfaction"
+      ],
+      "change": "verb to noun, y becomes action",
+      "tests": "noun in job satisfaction",
+      "explain": "'job' before the gap and 'went up' after it need a noun. **Job satisfaction** is how happy people are with their work."
+     },
+     {
+      "q": 22,
+      "stem": "STRONG",
+      "answer": [
+       "strengthen"
+      ],
+      "change": "adjective to verb, o becomes e and -then",
+      "tests": "verb after is likely to",
+      "explain": "'is likely to' needs a verb. Strong becomes the noun strength and then the verb **strengthen**: the result makes the argument stronger."
+     },
+     {
+      "q": 23,
+      "stem": "CAUTION",
+      "answer": [
+       "cautious"
+      ],
+      "change": "noun to adjective, -ion becomes -ious",
+      "tests": "adjective after remain",
+      "explain": "'remain' needs an adjective. **Cautious** means careful and not ready to believe something too quickly."
+     },
+     {
+      "q": 24,
+      "stem": "FLEXIBLE",
+      "answer": [
+       "flexibility"
+      ],
+      "change": "adjective to noun, -ible becomes -ibility",
+      "tests": "noun as subject after where",
+      "explain": "The gap is the subject of 'is limited', so we need a noun. **Flexibility** is the freedom to change when and how you work."
+     }
+    ]
+   },
+   "part4": {
+    "example": {
+     "lead": "It's possible that Tom missed the last bus.",
+     "key": "MAY",
+     "gapped": "Tom ___ the last bus.",
+     "answer": "may have | missed"
+    },
+    "items": [
+     {
+      "q": 25,
+      "lead": "Our tour guide explained the history of the castle clearly.",
+      "key": "EXPLANATION",
+      "gapped": "Our tour guide gave us ___ the history of the castle.",
+      "answer": "a clear explanation | of",
+      "alts": [],
+      "tests": "verb and adverb to adjective and noun",
+      "explain": "We can turn **explained clearly** into a noun phrase: she **gave us a clear explanation of** the history. An explanation is followed by 'of'."
+     },
+     {
+      "q": 26,
+      "lead": "I was surprised when Daniel resigned.",
+      "key": "CAME",
+      "gapped": "Daniel's resignation ___ me.",
+      "answer": "came as | a surprise to",
+      "alts": [],
+      "tests": "come as a surprise to someone",
+      "explain": "If something **comes as a surprise to** you, you did not expect it. 'resignation' is now the subject, so it is the thing that surprised me."
+     },
+     {
+      "q": 27,
+      "lead": "The company didn't apologise for the mistake until hundreds of customers had complained.",
+      "key": "DID",
+      "gapped": "Not until hundreds of customers had complained ___ for the mistake.",
+      "answer": "did the company | apologise",
+      "alts": [],
+      "tests": "inversion after not until",
+      "explain": "When a sentence begins with **Not until**, the auxiliary comes before the subject, as in a question: **did the company apologise**."
+     },
+     {
+      "q": 28,
+      "lead": "My friends persuaded me not to buy the motorbike.",
+      "key": "TALKED",
+      "gapped": "My friends ___ the motorbike.",
+      "answer": "talked me out | of buying",
+      "alts": [],
+      "tests": "talk someone out of + -ing",
+      "explain": "To **talk someone out of doing** something is to persuade them not to do it. After 'of' the verb takes -ing."
+     },
+     {
+      "q": 29,
+      "lead": "I have two brothers, but neither of them lives nearby.",
+      "key": "WHOM",
+      "gapped": "I have two brothers, ___ nearby.",
+      "answer": "neither of whom | lives",
+      "alts": [],
+      "tests": "neither of whom in a relative clause",
+      "explain": "After a comma, **neither of whom** joins the two ideas: I have two brothers, **neither of whom lives** nearby. Neither takes a singular verb."
+     },
+     {
+      "q": 30,
+      "lead": "Because of the storm, we had to cancel the trip.",
+      "key": "ALTERNATIVE",
+      "gapped": "The storm left us ___ the trip.",
+      "answer": "with no alternative | but to cancel",
+      "alts": [],
+      "tests": "leave someone with no alternative but to",
+      "explain": "**Leave someone with no alternative but to** do something means force them to do it: the storm **left us with no alternative but to cancel** the trip."
+     }
+    ]
+   }
+  }
+ ]
+}

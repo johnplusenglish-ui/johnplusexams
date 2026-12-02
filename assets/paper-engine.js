@@ -129,9 +129,11 @@ function passage(pk, p){
 function slotName(sl, n){ sl.setAttribute('aria-label', 'Gap ' + n + ', ' + (sl.textContent || 'no answer yet')); }
 function choose(n, it, L){
   if(S.key) return;
-  S.ans[id(n)] = L; save();
-  Array.prototype.forEach.call(document.querySelectorAll('.opt[data-q="' + n + '"]'), function(x){ x.setAttribute('aria-pressed', x.dataset.l === L ? 'true' : 'false'); x.classList.remove('right','wrong'); });
-  var sl = document.getElementById('g-' + n); sl.textContent = it.options[L]; sl.classList.remove('m0','m1','m2'); slotName(sl, n);
+  /* Choosing the chosen option again takes the answer away. */
+  if(S.ans[id(n)] === L){ delete S.ans[id(n)]; L = ''; } else S.ans[id(n)] = L;
+  save();
+  Array.prototype.forEach.call(document.querySelectorAll('.opt[data-q="' + n + '"]'), function(x){ x.setAttribute('aria-pressed', L && x.dataset.l === L ? 'true' : 'false'); x.classList.remove('right','wrong'); });
+  var sl = document.getElementById('g-' + n); sl.textContent = L ? it.options[L] : ''; sl.classList.remove('m0','m1','m2'); slotName(sl, n);
   document.getElementById('score').textContent = '';
 }
 function optButton(n, it, L){
@@ -233,7 +235,9 @@ function render(){
     var row = el('div', 'prow'), pb = el('button', 'btn main pcheck', 'Check ' + NAMES[pk]); pb.type = 'button';
     pb.addEventListener('click', function(){ checkPart(pk); });
     var ps = el('p', 'pscore'); ps.id = 'ps-' + pk; ps.setAttribute('aria-live', 'polite');
-    row.appendChild(pb); row.appendChild(ps); sh.appendChild(row);
+    var pc = el('button', 'btn pclear', 'Clear ' + NAMES[pk]); pc.type = 'button';
+    pc.addEventListener('click', function(){ clearPart(pk, pc); });
+    row.appendChild(pb); row.appendChild(ps); row.appendChild(pc); sh.appendChild(row);
     var ex = document.createElement('details'); ex.className = 'exps'; ex.id = 'ex-' + pk; ex.hidden = true; sh.appendChild(ex);
     sh.appendChild(sheetFoot());
     paper.appendChild(sh);
@@ -295,7 +299,7 @@ function fill(){
   });
   if(S.key) document.getElementById('score').textContent = '';
   document.getElementById('check').disabled = S.key;
-  Array.prototype.forEach.call(document.querySelectorAll('.pcheck'), function(b){ b.disabled = S.key; });
+  Array.prototype.forEach.call(document.querySelectorAll('.pcheck,.pclear'), function(b){ b.disabled = S.key; });
 }
 
 function checkPart(pk){
@@ -326,6 +330,30 @@ function checkPart(pk){
     var ps = document.getElementById('ps-' + pk); if(ps) ps.textContent = 'You scored ' + sub + ' out of ' + pm + '.';
     try{ window.dispatchEvent(new CustomEvent('uoe:part-checked', {detail:{pk:pk, test:cur(), sub:sub, max:pm, marks:marks}})); }catch(e){}
     return [sub, pm];
+}
+/* Clear one part: its answers, marks, score and explanations. The other parts stay as they are.
+   It asks for a second press, so a slip of the thumb next to Check can't wipe a part. */
+function clearPart(pk, btn){
+  if(S.key) return;
+  if(!btn.dataset.sure){
+    btn.dataset.sure = '1'; btn.textContent = 'Press again to clear'; btn.classList.add('sure');
+    btn.t = setTimeout(function(){ delete btn.dataset.sure; btn.textContent = 'Clear ' + NAMES[pk]; btn.classList.remove('sure'); }, 4000);
+    return;
+  }
+  clearTimeout(btn.t); delete btn.dataset.sure; btn.textContent = 'Clear ' + NAMES[pk]; btn.classList.remove('sure');
+  cur()[pk].items.forEach(function(it){
+    var n = String(it.q), g = document.getElementById('g-' + n); delete S.ans[id(n)];
+    if(!g) return;
+    g.classList.remove('m0','m1','m2'); g.removeAttribute('title');
+    if(pk === 'part1'){
+      g.textContent = ''; slotName(g, n);
+      Array.prototype.forEach.call(document.querySelectorAll('.opt[data-q="' + n + '"]'), function(b){ b.classList.remove('right','wrong'); b.setAttribute('aria-pressed', 'false'); });
+    } else { g.value = ''; fitGap(g); var f = document.getElementById('fb-' + n); if(f){ f.textContent = ''; f.className = 'fb'; } }
+  });
+  save();
+  var ps = document.getElementById('ps-' + pk); if(ps) ps.textContent = NAMES[pk] + ' cleared.';
+  var ex = document.getElementById('ex-' + pk); if(ex){ ex.hidden = true; ex.open = false; }
+  document.getElementById('score').textContent = '';
 }
 function check(){
   var total = 0, max = 0;

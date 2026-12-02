@@ -12,7 +12,7 @@ Each file in pages/ starts with a front-matter block:
 ---
 <html body content>
 """
-import os, re, glob, hashlib
+import os, re, glob, hashlib, json
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SITE = "https://johnplusexams.com"
@@ -144,6 +144,23 @@ def build_reader():
     print("built app/paper.html and assets/paper-engine.js")
 
 
+def build_sample():
+    """sample/c1-use-of-english.html: the free paper, the same exam page as the paid papers with its paper
+    (src/sample-c1.json) baked in. It needs no sign-in and saves nothing to an account."""
+    t = open(os.path.join(ROOT, "src/paper_template.html"), encoding="utf-8").read()
+    data = json.load(open(os.path.join(ROOT, "src/sample-c1.json"), encoding="utf-8"))
+    js = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    assert "var DATA = __DATA__;" in t and "var PHOTO = '__PHOTO__'" in t
+    page = t.replace("var DATA = __DATA__;", "var DATA = " + js + ";")
+    page = page.replace("var PHOTO = '__PHOTO__'", "var PHOTO = '/assets/img/john.jpg'")
+    page = page.replace("__TITLE__", "Reading and Use of English, C1 Advanced")
+    page = page.replace('<meta name="viewport"', '<link rel="icon" href="/favicon.svg" type="image/svg+xml">\n<meta name="viewport"', 1)
+    for bad in ("—", "–"):
+        assert bad not in page, "dash in the free paper"
+    open(os.path.join(ROOT, "sample/c1-use-of-english.html"), "w", encoding="utf-8").write(page)
+    print("built sample/c1-use-of-english.html")
+
+
 def stamp():
     """Stamp site.css and app.js with a version in every built page, so a change reaches visitors at once
     and a page never pairs new code with old styles."""
@@ -168,4 +185,5 @@ def stamp():
 if __name__ == "__main__":
     build()
     build_reader()
+    build_sample()
     stamp()
