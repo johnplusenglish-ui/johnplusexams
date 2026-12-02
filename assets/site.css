@@ -359,3 +359,23 @@ details p{margin-top:8px;color:var(--soft);max-width:var(--read)}
 body{overflow-x:clip}
 .pg-demo .g-narrow{display:none}
 @media (max-width:560px){.pg-demo .g-wide{display:none}.pg-demo .g-narrow{display:block}}
+/* Review papers (the author's checking list) */
+.rvsum .big{font:700 clamp(1.5rem,4vw,2rem)/1.15 var(--head);margin:0 0 4px}
+.rvlevel + .rvlevel{margin-top:30px}
+.rvlevel h2{font-size:1.35rem;margin:0 0 8px}
+.rvlevel h2 .muted{font:400 .95rem/1 var(--text)}
+.rvrows{list-style:none;margin:0;padding:0}
+.rvrows li{border-top:1px solid var(--rule)}
+.rvrows a{display:grid;grid-template-columns:2rem minmax(0,1fr) auto;gap:4px 10px;align-items:center;min-height:52px;padding:8px 0;color:var(--ink);text-decoration:none}
+.rvrows a:hover .t{color:var(--sky-d)}
+.rvrows .n{color:var(--faint);font-variant-numeric:tabular-nums}
+.rvrows .t{font-weight:600}
+.rvrows .chips{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+.rvrows .chip{font:600 .78rem/1 var(--text);padding:6px 10px;border-radius:999px;white-space:nowrap}
+.rvrows .chip.todo{background:var(--rule);color:var(--soft)}
+.rvrows .chip.done{background:var(--sea-tint);color:var(--sea-d)}
+.rvrows .chip.flag{background:var(--coral-tint);color:var(--coral-text)}
+.rvout{display:flex;flex-direction:column;gap:12px}
+.rvout h2{font-size:1.35rem;margin:0}
+.rvout textarea{width:100%;font:400 .95rem/1.5 var(--text);padding:12px;border:1px solid var(--line);border-radius:6px;color:var(--ink);background:#fff;resize:vertical}
+@media (max-width:520px){.rvrows a{grid-template-columns:1.6rem minmax(0,1fr)}.rvrows .chips{grid-column:2;justify-content:flex-start}}

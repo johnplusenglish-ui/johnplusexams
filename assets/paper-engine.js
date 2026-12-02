@@ -14,11 +14,12 @@ var RUB = {
   part3: 'For questions 17 to 24, read the text below. Use the word given in capitals after each gap to form a word that fits in the gap. There is an example at the beginning (0).'
 };
 var STORE = 'uoe_' + DATA.slug;
-var S = {set:0, ans:{}, key:false, checked:false};
+var REVIEW = !!DATA.review;
+var S = {set:0, ans:{}, key:REVIEW, checked:false};
 
 function el(t, c, x){ var n = document.createElement(t); if(c) n.className = c; if(x != null) n.textContent = x; return n; }
 function load(){ try{ var r = JSON.parse(localStorage.getItem(STORE) || '{}'); if(r.ans) S.ans = r.ans; if(typeof r.set === 'number' && DATA.tests[r.set]) S.set = r.set; }catch(e){} }
-function save(){ try{ localStorage.setItem(STORE, JSON.stringify({ans:S.ans, set:S.set})); }catch(e){} }
+function save(){ if(REVIEW) return; try{ localStorage.setItem(STORE, JSON.stringify({ans:S.ans, set:S.set})); }catch(e){} }
 function cur(){ return DATA.tests[S.set]; }
 function id(q){ return S.set + '-' + q; }
 function list(a){ return Array.isArray(a) ? a : (a ? [a] : []); }
@@ -247,25 +248,39 @@ function render(){
   syncBar();
 }
 
+/* One question of the answer key: the answer, what else is accepted, and why. */
+function keyItem(pk, it){
+  var li = el('li'); li.appendChild(el('div', 'no', String(it.q)));
+  var b = el('div'), a = el('div', 'a');
+  if(pk === 'part1') a.textContent = it.answer + '  ' + it.options[it.answer];
+  else if(pk === 'part4'){ var h = it.answer.split('|'); a.appendChild(document.createTextNode(h[0].trim())); if(h[1]){ a.appendChild(el('span', 'bar2', '|')); a.appendChild(document.createTextNode(h[1].trim())); } }
+  else a.textContent = list(it.answer).join(' / ');
+  b.appendChild(a);
+  if(pk === 'part4' && it.alts && it.alts.length) b.appendChild(el('div', 'alt', 'Also accepted: ' + it.alts.map(plainK).join('; ')));
+  if(it.explain) b.appendChild(rich('div', 'kx', it.explain));
+  if(it.tests) b.appendChild(el('div', 'm', 'Tests: ' + it.tests));
+  if(it.why) b.appendChild(el('div', 'm', 'Why not the others: ' + it.why));
+  li.appendChild(b); return li;
+}
+/* Review mode (John checking a paper): the key for each part sits under that part, always open,
+   and the page that opened the paper can add its own controls to each question. */
+function reviewList(pk, box){
+  box.textContent = '';
+  box.appendChild(el('summary', null, 'Answers and explanations for ' + NAMES[pk]));
+  var ol = el('ol');
+  cur()[pk].items.forEach(function(it){
+    var li = keyItem(pk, it); ol.appendChild(li);
+    if(window.__REVIEW__ && window.__REVIEW__.item) window.__REVIEW__.item(li.lastChild, pk, it);
+  });
+  box.appendChild(ol); box.hidden = false; box.open = true;
+}
 function renderKey(){
   var t = cur(), k = document.getElementById('keysheet'); k.textContent = '';
   k.appendChild(head('Answer key', subline()));
   parts(t).forEach(function(pk){
     var p = t[pk]; k.appendChild(el('h3', null, NAMES[pk]));
     var ol = el('ol', pk === 'part4' ? 'k4' : null);
-    p.items.forEach(function(it){
-      var li = el('li'); li.appendChild(el('div', 'no', String(it.q)));
-      var b = el('div'), a = el('div', 'a');
-      if(pk === 'part1') a.textContent = it.answer + '  ' + it.options[it.answer];
-      else if(pk === 'part4'){ var h = it.answer.split('|'); a.appendChild(document.createTextNode(h[0].trim())); if(h[1]){ a.appendChild(el('span', 'bar2', '|')); a.appendChild(document.createTextNode(h[1].trim())); } }
-      else a.textContent = list(it.answer).join(' / ');
-      b.appendChild(a);
-      if(pk === 'part4' && it.alts && it.alts.length) b.appendChild(el('div', 'alt', 'Also accepted: ' + it.alts.map(plainK).join('; ')));
-      if(it.explain) b.appendChild(rich('div', 'kx', it.explain));
-      if(it.tests) b.appendChild(el('div', 'm', 'Tests: ' + it.tests));
-      if(it.why) b.appendChild(el('div', 'm', 'Why not the others: ' + it.why));
-      li.appendChild(b); ol.appendChild(li);
-    });
+    p.items.forEach(function(it){ ol.appendChild(keyItem(pk, it)); });
     k.appendChild(ol);
   });
   k.appendChild(sheetFoot());
@@ -295,7 +310,7 @@ function fill(){
       }
     });
     var ps = document.getElementById('ps-' + pk); if(ps) ps.textContent = '';
-    var ex = document.getElementById('ex-' + pk); if(ex){ ex.hidden = true; ex.textContent = ''; }
+    var ex = document.getElementById('ex-' + pk); if(ex){ ex.hidden = true; ex.textContent = ''; if(REVIEW) reviewList(pk, ex); }
   });
   if(S.key) document.getElementById('score').textContent = '';
   document.getElementById('check').disabled = S.key;
@@ -412,7 +427,7 @@ function syncBar(){
   ['pick','prev','next'].forEach(function(x){ document.getElementById(x).hidden = few; });
   Array.prototype.forEach.call(document.querySelectorAll('#tabs .tab'), function(tb, i){ tb.setAttribute('aria-selected', i === S.set ? 'true' : 'false'); });
 }
-function go(n){ S.set = n; S.key = false; save(); render(); window.scrollTo(0, 0); var h = document.getElementById('paper-title'); if(h) h.focus(); }
+function go(n){ S.set = n; S.key = REVIEW; save(); render(); window.scrollTo(0, 0); var h = document.getElementById('paper-title'); if(h) h.focus(); }
 (function(){
   var sel = document.getElementById('test'), tabs = document.getElementById('tabs');
   DATA.tests.forEach(function(t, i){
@@ -434,5 +449,6 @@ document.getElementById('print').addEventListener('click', function(){ window.pr
 
 (function(){ var e = document.getElementById('endbrand'); e.appendChild(photo(48)); var t = el('div'); t.appendChild(logo()); t.appendChild(el('p', null, 'Practice papers by John. More on Instagram at @johnplusenglish.')); e.appendChild(t); e.appendChild(igButton()); })();
 if(DATA.pdf){ document.body.classList.add('pdf'); if(DATA.nokey) document.body.classList.add('nokey'); try{ localStorage.removeItem(STORE); }catch(e){} }
+else if(REVIEW) document.body.classList.add('review');
 else load();
 render();

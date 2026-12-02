@@ -1,0 +1,23 @@
+title: Review papers · johnplusexams
+description: Check every paper and mark what needs changing.
+path: app/review.html
+page: app-review
+app: true
+head: <meta name="robots" content="noindex">
+---
+<div class="stack">
+  <div class="sec-head" style="max-width:none">
+    <p class="eyebrow"><a href="/app/" style="text-decoration:none">&larr; My papers</a></p>
+    <h1 style="font-size:clamp(1.8rem,5vw,2.4rem)">Review papers</h1>
+    <p class="muted" style="margin-top:6px">Each paper opens with the answers filled in and the explanations under every part. Mark any question that needs changing, then press Checked to move on.</p>
+  </div>
+  <div class="sheet rvsum" id="rvsum" hidden></div>
+  <div class="sheet" id="rvlist" aria-live="polite"><p class="empty">Loading the papers...</p></div>
+  <div class="sheet rvout" id="rvout" hidden>
+    <h2>What needs changing</h2>
+    <p class="muted">Everything you have marked so far. Copy it and paste it into the papers session.</p>
+    <textarea id="rvtext" readonly rows="10" aria-label="The list of changes"></textarea>
+    <div><button class="btn main" id="rvcopy" type="button">Copy the list</button></div>
+  </div>
+</div>
+<p id="demo-note" class="note" style="margin-top:18px" hidden>Demo mode: this is a local preview. Nothing is saved online until Supabase is connected.</p>

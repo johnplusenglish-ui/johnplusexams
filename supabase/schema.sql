@@ -107,3 +107,39 @@ create policy "pdfs for buyers" on storage.objects for select to authenticated
     bucket_id = 'pdfs'
     and has_pack((storage.foldername(name))[1])
   );
+
+-- ---------- Review mode (added December 2026) ----------
+-- The people who check papers before they go out. Add a person in the SQL editor:
+--   insert into reviewers (email) values ('name@example.com');
+-- A reviewer can open every paper in review mode and keep notes on what needs changing.
+create table if not exists reviewers (email text primary key);
+alter table reviewers enable row level security;
+drop policy if exists "am i a reviewer" on reviewers;
+create policy "am i a reviewer" on reviewers for select to authenticated
+  using (lower(email) = lower(auth.jwt() ->> 'email'));
+
+create or replace function is_reviewer() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from reviewers r where lower(r.email) = lower(auth.jwt() ->> 'email'));
+$$;
+
+-- One row for each question marked for changing; q = 0 is the paper as a whole ('done' = checked).
+create table if not exists review_notes (
+  paper_id text not null,
+  q int not null,
+  part text not null default '',
+  status text not null default 'flag',
+  note text not null default '',
+  updated_at timestamptz not null default now(),
+  primary key (paper_id, q)
+);
+alter table review_notes enable row level security;
+drop policy if exists "review notes for reviewers" on review_notes;
+create policy "review notes for reviewers" on review_notes for all to authenticated
+  using (is_reviewer()) with check (is_reviewer());
+
+-- Reviewers can read every paper without buying it.
+drop policy if exists "index for buyers" on paper_index;
+create policy "index for buyers" on paper_index for select to authenticated using (has_pack(pack) or is_reviewer());
+drop policy if exists "papers for buyers" on papers;
+create policy "papers for buyers" on papers for select to authenticated using (has_pack(pack) or is_reviewer());

@@ -51,7 +51,11 @@ var Demo = {
     LS.set('jpx-demo-mistakes', l); return Promise.resolve();
   },
   resolve: function(paperId, q){ var l = LS.get('jpx-demo-mistakes', []); l.forEach(function(m){ if(m.paper_id === paperId && m.q === q) m.resolved = true; }); LS.set('jpx-demo-mistakes', l); return Promise.resolve(); },
-  pdf: function(path){ return Promise.resolve('/private-demo/pdf/' + path.split('/').pop()); }
+  pdf: function(path){ return Promise.resolve('/private-demo/pdf/' + path.split('/').pop()); },
+  reviewer: function(){ return Promise.resolve(true); },
+  notes: function(paperId){ return Promise.resolve(LS.get('jpx-demo-notes', []).filter(function(n){ return !paperId || n.paper_id === paperId; })); },
+  setNote: function(n){ var l = LS.get('jpx-demo-notes', []).filter(function(x){ return !(x.paper_id === n.paper_id && x.q === n.q); }); n.updated_at = new Date().toISOString(); l.push(n); LS.set('jpx-demo-notes', l); return Promise.resolve(); },
+  delNote: function(paperId, q){ LS.set('jpx-demo-notes', LS.get('jpx-demo-notes', []).filter(function(x){ return !(x.paper_id === paperId && x.q === q); })); return Promise.resolve(); }
 };
 var Live = {
   user: function(){ return sb.auth.getSession().then(function(r){ var s = r.data && r.data.session; return s ? {email: s.user.email, id: s.user.id} : null; }); },
@@ -75,7 +79,12 @@ var Live = {
     });
   },
   resolve: function(paperId, q){ return sb.from('mistakes').update({resolved: true}).eq('paper_id', paperId).eq('q', q); },
-  pdf: function(path){ return sb.storage.from('pdfs').createSignedUrl(path, 3600).then(function(r){ if(r.error) throw r.error; return r.data.signedUrl; }); }
+  pdf: function(path){ return sb.storage.from('pdfs').createSignedUrl(path, 3600).then(function(r){ if(r.error) throw r.error; return r.data.signedUrl; }); },
+  /* Review mode is for the people listed in the reviewers table; the database decides, not this file. */
+  reviewer: function(){ return sb.from('reviewers').select('email').limit(1).then(function(r){ return !r.error && !!(r.data && r.data.length); }).catch(function(){ return false; }); },
+  notes: function(paperId){ var q = sb.from('review_notes').select('paper_id,q,part,status,note,updated_at'); if(paperId) q = q.eq('paper_id', paperId); return q.order('paper_id').order('q').then(function(r){ if(r.error) throw r.error; return r.data; }); },
+  setNote: function(n){ n.updated_at = new Date().toISOString(); return sb.from('review_notes').upsert(n, {onConflict: 'paper_id,q'}).then(function(r){ if(r.error) throw r.error; }); },
+  delNote: function(paperId, q){ return sb.from('review_notes').delete().eq('paper_id', paperId).eq('q', q).then(function(r){ if(r.error) throw r.error; }); }
 };
 var DB = LIVE ? Live : Demo;
 
@@ -452,6 +461,7 @@ function levelPanel(S, acc, attempts){
 function home(user){
   $('dash').hidden = false; $('who').textContent = user.email;
   $('signout').addEventListener('click', function(){ DB.signOut().then(function(){ location.href = '/'; }); });
+  if(LIVE) DB.reviewer().then(function(yes){ var so = $('signout'); if(!yes || !so) return; var a = el('a', so.className, 'Review papers'); a.href = '/app/review.html'; so.parentNode.insertBefore(a, so); });
   Promise.all([DB.entitlements(), DB.attempts(), DB.allMistakes()]).then(function(r){
     var acc = access(r[0]), attempts = r[1], all = r[2], bp = best(attempts);
     var open = all.filter(function(m){ return !m.resolved; }).length;
@@ -492,7 +502,10 @@ function alertMsg(t){ var m = el('p', 'msg err', t); document.querySelector('mai
 function reader(user){
   var id = qs('id'), gate = $('gate');
   if(!user){ gate.innerHTML = ''; gate.appendChild(document.createTextNode('Sign in to open this paper. ')); var a = el('a', null, 'Sign in'); a.href = '/app/'; gate.appendChild(a); return; }
-  DB.paper(id).then(function(data){
+  var wantReview = qs('review') === '1';
+  Promise.all([DB.paper(id), wantReview ? DB.reviewer() : false]).then(function(r0){
+    if(r0[1]) return Promise.all([DB.notes(id), DB.index(packOf(id))]).then(function(r1){ return reviewPaper(id, r0[0], r1[0], r1[1]); });
+    var data = r0[0];
     var pk = PACKS[packOf(id)] || {};
     data.slug = 'jpx-' + id;
     data.level = data.level || pk.level || packOf(id).toUpperCase();
@@ -512,13 +525,110 @@ function reader(user){
       });
       DB.saveMarks(id, rows);
     });
-    var s = document.createElement('script'); s.src = '/assets/paper-engine.js?v=c40801ce'; document.body.appendChild(s);
+    var s = document.createElement('script'); s.src = '/assets/paper-engine.js?v=96f3ed81'; document.body.appendChild(s);
   }).catch(function(){
     gate.innerHTML = '';
     gate.appendChild(document.createTextNode('This paper is part of a pack your account does not have yet. '));
     var pk = PACKS[packOf(id)] || PACKS.c1;
     var a = el('a', null, 'See the ' + pk.level + ' pack'); a.href = pk.page + '#pricing'; gate.appendChild(a);
   });
+}
+
+/* ---------- review mode: John checks a paper with the answers filled in and flags what needs changing ---------- */
+var PARTNAME = {part1: 'Part 1', part2: 'Part 2', part3: 'Part 3', part4: 'Part 4'};
+function reviewHref(id){ return '/app/paper.html?id=' + encodeURIComponent(id) + '&review=1'; }
+function saver(st, job){
+  /* Runs a save and says so; typing saves a moment after the last key. */
+  var t = null;
+  function run(){ st.textContent = 'Saving...'; job().then(function(){ st.textContent = 'Saved'; }).catch(function(){ st.textContent = 'Not saved. Check your connection.'; }); }
+  return {now: function(){ clearTimeout(t); run(); }, soon: function(){ clearTimeout(t); st.textContent = ''; t = setTimeout(run, 700); }};
+}
+function reviewPaper(id, data, notes, index){
+  var pack = packOf(id), pk = PACKS[pack] || {}, gate = $('gate'), by = {};
+  notes.forEach(function(n){ by[n.q] = n; });
+  var pos = index.map(function(p){ return p.id; }).indexOf(id), next = index[pos + 1], row = index[pos] || {};
+  data.slug = 'jpx-review-' + id; data.level = data.level || pk.level || pack.toUpperCase(); data.review = true;
+  window.__PAPER__ = data;
+  document.title = 'Review · ' + (pk.level || '') + ' paper ' + (pos + 1) + ' · johnplusexams';
+  var bar = document.querySelector('.jpx-bar');
+  if(bar){ bar.textContent = ''; var back = el('a', null, '← All papers'); back.href = '/app/review.html#' + pack; bar.appendChild(back); var cnt = el('span', 'rvcount'); bar.appendChild(cnt); }
+  function count(){ var n = Object.keys(by).filter(function(q){ return q !== '0' && by[q].status === 'flag'; }).length; if(cnt) cnt.textContent = n ? n + (n === 1 ? ' question' : ' questions') + ' to change' : 'Nothing marked yet'; }
+  gate.textContent = ''; gate.className = 'jpx-gate rvhead';
+  gate.appendChild(el('b', null, 'Review: ' + (pk.level || '') + ' paper ' + (pos + 1) + ' of ' + index.length));
+  gate.appendChild(el('span', null, row.title || ''));
+  window.__REVIEW__ = {item: function(box, part, it){
+    var q = it.q, n = by[q], w = el('div', 'rv'), b = el('button', 'btn', 'Needs changing'), ta = document.createElement('textarea'), st = el('span', 'st');
+    b.type = 'button'; st.setAttribute('role', 'status'); ta.placeholder = 'What should change? You can leave this empty.'; ta.setAttribute('aria-label', 'What should change in question ' + q);
+    var on = !!(n && n.status === 'flag'); ta.value = n ? (n.note || '') : '';
+    var sv = saver(st, function(){ return on ? DB.setNote({paper_id: id, q: q, part: part, status: 'flag', note: ta.value.trim()}) : DB.delNote(id, q); });
+    function paint(){ b.setAttribute('aria-pressed', on ? 'true' : 'false'); ta.hidden = !on; box.parentNode.classList.toggle('flag', on); }
+    b.addEventListener('click', function(){ on = !on; if(on) by[q] = {q: q, status: 'flag'}; else delete by[q]; paint(); count(); sv.now(); if(on) ta.focus(); });
+    ta.addEventListener('input', function(){ sv.soon(); });
+    w.appendChild(b); w.appendChild(st); w.appendChild(ta); box.appendChild(w); paint();
+  }};
+  /* The end of the paper: a note on the whole paper, then on to the next one. */
+  var end = el('div', 'sheet rvend'), whole = by[0] || {}, done = whole.status === 'done';
+  end.appendChild(el('h2', null, 'The whole paper'));
+  var ta = document.createElement('textarea'), st = el('span', 'st'); st.setAttribute('role', 'status');
+  ta.placeholder = 'Anything about the paper as a whole? You can leave this empty.'; ta.setAttribute('aria-label', 'Note on the whole paper'); ta.value = whole.note || '';
+  function saveWhole(){ return DB.setNote({paper_id: id, q: 0, part: '', status: done ? 'done' : 'open', note: ta.value.trim()}); }
+  var sv = saver(st, saveWhole); ta.addEventListener('input', function(){ sv.soon(); });
+  var rowb = el('div', 'rv'), ok = el('button', 'btn main', next ? 'Checked. Next paper' : 'Checked. Back to the list'), skip = el('a', 'btn', next ? 'Skip to the next paper' : 'Back to the list');
+  ok.type = 'button'; skip.href = next ? reviewHref(next.id) : '/app/review.html#' + pack;
+  ok.addEventListener('click', function(){ done = true; ok.disabled = true; st.textContent = 'Saving...'; saveWhole().then(function(){ location.href = skip.href; }).catch(function(){ ok.disabled = false; st.textContent = 'Not saved. Check your connection.'; }); });
+  end.appendChild(ta); rowb.appendChild(ok); rowb.appendChild(skip); rowb.appendChild(st); end.appendChild(rowb);
+  if(done) end.appendChild(el('p', 'st', 'You have already marked this paper as checked.'));
+  var paper = $('paper'); paper.parentNode.insertBefore(end, paper.nextSibling);
+  count();
+  var s = document.createElement('script'); s.src = '/assets/paper-engine.js?v=96f3ed81'; document.body.appendChild(s);
+}
+
+function reviewPage(user){
+  var box = $('rvlist'), sum = $('rvsum');
+  if(!user){ box.textContent = ''; var p0 = el('p', 'empty', 'Sign in to open this page. '); var a0 = el('a', null, 'Sign in'); a0.href = '/app/'; p0.appendChild(a0); box.appendChild(p0); return; }
+  DB.reviewer().then(function(yes){
+    if(!yes){ box.textContent = ''; box.appendChild(el('p', 'empty', 'This page is for checking papers before they go out. Your account does not have it.')); return; }
+    var packs = Object.keys(PACKS);
+    return Promise.all([DB.notes()].concat(packs.map(function(p){ return DB.index(p); }))).then(function(r){
+      var notes = r[0], by = {}, total = 0, checked = 0, flags = 0, lines = [];
+      notes.forEach(function(n){ (by[n.paper_id] = by[n.paper_id] || []).push(n); });
+      box.textContent = '';
+      packs.forEach(function(p, i){
+        var list = r[i + 1]; if(!list.length) return;
+        var sec = el('section', 'rvlevel'); sec.id = p; var h = el('h2', null, PACKS[p].level), hc = el('span', 'muted'); h.appendChild(hc); sec.appendChild(h);
+        var ol = el('ol', 'rvrows'), c = 0;
+        list.forEach(function(row, k){
+          var ns = by[row.id] || [], fl = ns.filter(function(n){ return n.q !== 0 && n.status === 'flag'; }), whole = ns.filter(function(n){ return n.q === 0; })[0];
+          var isDone = !!(whole && whole.status === 'done'); total++; if(isDone){ checked++; c++; } flags += fl.length;
+          var li = el('li'), a = el('a', null); a.href = reviewHref(row.id);
+          a.appendChild(el('span', 'n', String(k + 1))); a.appendChild(el('span', 't', row.title));
+          var chips = el('span', 'chips');
+          if(fl.length) chips.appendChild(el('span', 'chip flag', fl.length + ' to change'));
+          chips.appendChild(el('span', 'chip ' + (isDone ? 'done' : 'todo'), isDone ? 'Checked' : (ns.length ? 'Started' : 'Not checked')));
+          a.appendChild(chips); li.appendChild(a); ol.appendChild(li);
+          var out = [];
+          fl.sort(function(x, y){ return x.q - y.q; }).forEach(function(n){ out.push('  ' + (PARTNAME[n.part] || n.part) + ', question ' + n.q + ': ' + (n.note || 'needs changing (no note)')); });
+          if(whole && whole.note) out.push('  Whole paper: ' + whole.note);
+          if(out.length) lines.push(PACKS[p].level + ' paper ' + (k + 1) + ' (' + row.id + '), ' + row.title + '\n' + out.join('\n'));
+        });
+        hc.textContent = ' ' + c + ' of ' + list.length + ' checked';
+        sec.appendChild(ol); box.appendChild(sec);
+      });
+      sum.hidden = false; sum.textContent = '';
+      sum.appendChild(el('p', 'big', checked + ' of ' + total + ' papers checked'));
+      sum.appendChild(el('p', 'muted', flags ? flags + (flags === 1 ? ' question' : ' questions') + ' marked for changing.' : 'Nothing marked for changing yet.'));
+      if(lines.length){
+        var out = $('rvout'); out.hidden = false;
+        var ta = $('rvtext'); ta.value = lines.join('\n\n');
+        $('rvcopy').addEventListener('click', function(){
+          var b = this, okay = function(){ b.textContent = 'Copied'; setTimeout(function(){ b.textContent = 'Copy the list'; }, 2000); };
+          if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(okay, function(){ ta.select(); });
+          else { ta.select(); try{ document.execCommand('copy'); okay(); }catch(e){} }
+        });
+      }
+      if(location.hash){ var t = document.getElementById(location.hash.slice(1)); if(t) t.scrollIntoView(); }
+    });
+  }).catch(function(e){ box.textContent = ''; box.appendChild(el('p', 'msg err', 'The review list could not be loaded. Check your connection and refresh.')); console.error(e); });
 }
 
 /* ---------- My Mistakes ---------- */
@@ -698,6 +808,7 @@ function boot(){
     if(PAGE === 'app-home'){ if(user) home(user); else showSignIn(); }
     else if(PAGE === 'app-paper') reader(user);
     else if(PAGE === 'app-mistakes') mistakesPage(user);
+    else if(PAGE === 'app-review') reviewPage(user);
   });
 }
 if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
