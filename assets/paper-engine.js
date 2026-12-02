@@ -60,6 +60,39 @@ function markK1(it, text){
   }
   return best;
 }
+/* Which half of a Part 4 answer earned its mark. Each answer has two halves, split by the bar in the key,
+   and each half is worth 1 mark. Returns the marks, the two halves of the accepted answer that came closest,
+   and whether each half was right. */
+function detailK(it, text){
+  var acc = [], best = null;
+  [it.answer].concat(it.alts || []).forEach(function(x){ acc.push(x); });
+  dForms(text).forEach(function(t){
+    var c = norm(t);
+    acc.forEach(function(x){
+      var h = x.split('|'); if(h.length !== 2) return;
+      dForms(x).forEach(function(f){
+        var hf = f.split('|'); if(hf.length !== 2) return;
+        var a = norm(hf[0]), b = norm(hf[1]);
+        var full = !!c && c === norm(f);
+        var one = full || (!!c && (c + ' ').indexOf(a + ' ') === 0), two = full || (!!c && c.length >= b.length && (' ' + c).slice(-(b.length + 1)) === ' ' + b);
+        var m = full ? 2 : (one || two ? 1 : 0);
+        if(!best || m > best.m) best = {m: m, a: h[0].trim(), b: h[1].trim(), one: one, two: two && (full || !one)};
+      });
+    });
+  });
+  return best;
+}
+/* The answer with its bar, each half coloured by whether it earned its mark, then the same in words. */
+function halvesK(d){
+  var w = el('span', 'hk');
+  w.appendChild(el('span', d.one ? 'h ok' : 'h bad', d.a)); w.appendChild(el('span', 'bar2', '|')); w.appendChild(el('span', d.two ? 'h ok' : 'h bad', d.b));
+  return w;
+}
+function halvesWords(d){
+  if(d.m === 2) return '1 mark for each half.';
+  if(d.m === 1) return d.one ? '1 mark for the first half, none for the second.' : 'None for the first half, 1 mark for the second.';
+  return 'Each half is worth 1 mark.';
+}
 function plainK(a){ return a.replace(/\s*\|\s*/g, ' '); }
 
 /* ---- rendering ---- */
@@ -332,7 +365,12 @@ function checkPart(pk){
         m = markK(it, v); pm += 2;
         g.classList.remove('m0','m1','m2'); g.classList.add('m' + m);
         var f = document.getElementById('fb-' + n); f.className = 'fb m' + m + 'c';
-        f.textContent = m === 2 ? 'Correct. 2 marks' : ((v.trim() ? (m === 1 ? '1 mark out of 2. ' : 'Not quite. ') : 'No answer. ') + 'Answer: ' + plainK(it.answer));
+        var dk = detailK(it, v); f.textContent = '';
+        if(!dk || dk.m !== m) f.textContent = m === 2 ? 'Correct. 2 marks' : ((v.trim() ? (m === 1 ? '1 mark out of 2. ' : 'Not quite. ') : 'No answer. ') + 'Answer: ' + plainK(it.answer));
+        else {
+          f.appendChild(el('span', 'lead', m === 2 ? 'Correct. 2 marks: ' : ((v.trim() ? (m === 1 ? '1 mark out of 2. ' : 'Not quite. 0 marks out of 2. ') : 'No answer. ') + 'Answer: ')));
+          f.appendChild(halvesK(dk)); f.appendChild(el('span', 'hw', halvesWords(dk)));
+        }
       } else {
         m = markWord(it, v); pm += 1;
         g.classList.remove('m0','m1','m2'); g.classList.add(m ? 'm2' : 'm0');
@@ -399,8 +437,14 @@ function showExps(pk, marks){
     var b = el('div'), r = el('p', 'res');
     var cls = mk.full ? 'ok' : (mk.part ? 'half' : 'bad');
     r.appendChild(el('span', cls, mk.full ? 'Right: ' : (mk.part ? 'Half right: ' : 'Not right: ')));
-    r.appendChild(document.createTextNode(mk.full ? (pk === 'part1' ? ansText(pk, it) : mk.v.trim()) : 'you wrote ' + yourText(pk, it, mk.v) + '. Answer: ' + ansText(pk, it)));
-    b.appendChild(r);
+    var dk = pk === 'part4' ? detailK(it, mk.v) : null;
+    if(dk && !mk.full){
+      r.appendChild(document.createTextNode('you wrote ' + yourText(pk, it, mk.v) + '. Answer: ')); r.appendChild(halvesK(dk));
+      b.appendChild(r); b.appendChild(el('p', 'm', halvesWords(dk)));
+    } else {
+      r.appendChild(document.createTextNode(mk.full ? (pk === 'part1' ? ansText(pk, it) : mk.v.trim()) : 'you wrote ' + yourText(pk, it, mk.v) + '. Answer: ' + ansText(pk, it)));
+      b.appendChild(r);
+    }
     if(it.explain) b.appendChild(rich('p', 'ex', it.explain));
     if(pk === 'part1' && it.why) b.appendChild(el('p', 'm', 'Why not the others: ' + it.why));
     if(pk === 'part4' && it.alts && it.alts.length) b.appendChild(el('p', 'm', 'Also accepted: ' + it.alts.map(plainK).join('; ')));

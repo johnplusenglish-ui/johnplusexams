@@ -525,7 +525,7 @@ function reader(user){
       });
       DB.saveMarks(id, rows);
     });
-    var s = document.createElement('script'); s.src = '/assets/paper-engine.js?v=96f3ed81'; document.body.appendChild(s);
+    var s = document.createElement('script'); s.src = '/assets/paper-engine.js?v=9a21da40'; document.body.appendChild(s);
   }).catch(function(){
     gate.innerHTML = '';
     gate.appendChild(document.createTextNode('This paper is part of a pack your account does not have yet. '));
@@ -580,7 +580,7 @@ function reviewPaper(id, data, notes, index){
   if(done) end.appendChild(el('p', 'st', 'You have already marked this paper as checked.'));
   var paper = $('paper'); paper.parentNode.insertBefore(end, paper.nextSibling);
   count();
-  var s = document.createElement('script'); s.src = '/assets/paper-engine.js?v=96f3ed81'; document.body.appendChild(s);
+  var s = document.createElement('script'); s.src = '/assets/paper-engine.js?v=9a21da40'; document.body.appendChild(s);
 }
 
 function reviewPage(user){
