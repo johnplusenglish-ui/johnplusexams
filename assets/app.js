@@ -79,7 +79,7 @@ var Live = {
     });
   },
   resolve: function(paperId, q){ return sb.from('mistakes').update({resolved: true}).eq('paper_id', paperId).eq('q', q); },
-  pdf: function(path){ return sb.storage.from('pdfs').createSignedUrl(path, 3600).then(function(r){ if(r.error) throw r.error; return r.data.signedUrl; }); },
+  pdf: function(path, saveAs){ return sb.storage.from('pdfs').createSignedUrl(path, 3600, saveAs ? {download: saveAs} : undefined).then(function(r){ if(r.error) throw r.error; return r.data.signedUrl; }); },
   /* Review mode is for the people listed in the reviewers table; the database decides, not this file. */
   reviewer: function(){ return sb.from('reviewers').select('email').limit(1).then(function(r){ return !r.error && !!(r.data && r.data.length); }).catch(function(){ return false; }); },
   notes: function(paperId){ var q = sb.from('review_notes').select('paper_id,q,part,status,note,updated_at'); if(paperId) q = q.eq('paper_id', paperId); return q.order('paper_id').order('q').then(function(r){ if(r.error) throw r.error; return r.data; }); },
@@ -337,24 +337,7 @@ function paperCard(P){
   a.appendChild(bars);
   return a;
 }
-function pdfRows(S){
-  var box = el('div', 'stack'); box.style.gap = '8px';
-  S.papers.forEach(function(P, i){
-    var p = P.row; if(!p.pdf_student && !p.pdf_teacher) return;
-    var row = el('div', 'pdfrow');
-    row.appendChild(el('span', null, 'Paper ' + P.n + ' · ' + p.title));
-    var btns = el('span', 'pdfbtns');
-    [['pdf_student', 'Student PDF'], ['pdf_teacher', 'Answer key PDF']].forEach(function(k){
-      if(!p[k[0]]) return;
-      var b = el('button', 'btn small', k[1]); b.type = 'button';
-      b.addEventListener('click', function(){ b.disabled = true; DB.pdf(p[k[0]]).then(function(u){ window.open(u, '_blank', 'noopener'); }).catch(function(){ alertMsg('That PDF could not be opened. Try again in a moment.'); }).then(function(){ b.disabled = false; }); });
-      btns.appendChild(b);
-    });
-    row.appendChild(btns); box.appendChild(row);
-  });
-  return box;
-}
-/* Download several PDFs at once: as one ZIP, or joined into one PDF to print. The libraries load only when needed. */
+/* Joining or zipping several PDFs: the libraries load only when needed. */
 var LIBS = {zip: 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js', pdf: 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js'};
 function lib(k){
   if(k === 'zip' && window.JSZip) return Promise.resolve(window.JSZip);
@@ -365,62 +348,74 @@ function saveBlob(blob, name){
   var u = URL.createObjectURL(blob), a = el('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(function(){ URL.revokeObjectURL(u); }, 60000);
 }
-function pdfBatch(S){
-  var pack = S.pack, papers = S.papers.filter(function(P){ return P.row.pdf_student || P.row.pdf_teacher; });
-  var box = el('div', 'batch'), pick = {}, kind = 'pdf_student', joined = false;
-  box.appendChild(el('h3', null, 'Download several at once'));
-  var quick = el('div', 'batch-row'); quick.appendChild(el('span', 'blab', 'Select'));
-  var grid = el('div', 'batch-grid'), boxes = [];
-  papers.forEach(function(P, i){
-    var l = el('label', 'bpick'), c = el('input'); c.type = 'checkbox'; c.value = String(i);
-    c.addEventListener('change', function(){ pick[i] = c.checked; sync(); });
-    l.appendChild(c); l.appendChild(el('span', null, 'Paper ' + P.n)); l.title = P.row.title;
-    grid.appendChild(l); boxes.push(c);
-  });
-  function setRange(from, n){ boxes.forEach(function(c, i){ c.checked = i >= from && i < from + n; pick[i] = c.checked; }); sync(); }
-  /* 2, 3, 5, 10: the next papers after the ones already picked, so pressing 5 twice gives papers 1 to 5, then 6 to 10 */
-  [2, 3, 5, 10].forEach(function(n){
-    if(n >= papers.length) return;
-    var b = el('button', 'btn small', String(n)); b.type = 'button'; b.setAttribute('aria-label', 'Select the next ' + n + ' papers');
+/* The whole level as one book: every paper, then the answers and explanations. It sits in the same private
+   folder as the papers' PDFs; the card shows only once the book is there. */
+function bookCard(pack){
+  var path = pack + '/' + pack + '-use-of-english-book.pdf', card = el('div', 'bookcard'); card.hidden = true;
+  DB.pdf(path).then(function(){
+    var pic = el('div', 'cover'), tx = el('div', 'tx');
+    DB.pdf(pack + '/' + pack + '-book-cover.png').then(function(u){ var im = new Image(); im.alt = ''; im.onload = function(){ pic.appendChild(im); }; im.src = u; }).catch(function(){});
+    pic.appendChild(el('span', 'lvl', PACKS[pack].level));
+    tx.appendChild(el('h3', null, 'The ' + PACKS[pack].level + ' book'));
+    tx.appendChild(el('p', 'muted', 'All ' + (BOOK[pack] || 'the') + ' papers in one PDF, with the answers and an explanation for every question at the back. Print it or keep it on a tablet.'));
+    var b = el('button', 'btn main', 'Download the book'), msg = el('span', 'small muted'); b.type = 'button'; msg.setAttribute('aria-live', 'polite');
     b.addEventListener('click', function(){
-      var last = -1; boxes.forEach(function(c, i){ if(c.checked) last = i; });
-      var from = last + 1 >= papers.length ? 0 : last + 1; setRange(from, n);
+      b.disabled = true; msg.textContent = 'Getting the book...';
+      DB.pdf(path, 'johnplusexams-' + pack + '-use-of-english-book.pdf').then(function(u){ var a = el('a'); a.href = u; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); msg.textContent = 'It is a big file, so give it a moment.'; })
+        .catch(function(){ msg.textContent = 'The book could not be opened. Try again in a moment.'; }).then(function(){ b.disabled = false; });
     });
-    quick.appendChild(b);
+    var row = el('div', 'batch-row'); row.appendChild(b); row.appendChild(msg); tx.appendChild(row);
+    card.appendChild(pic); card.appendChild(tx); card.hidden = false;
+  }).catch(function(){});
+  return card;
+}
+var BOOK = {b2: '30', c1: '30', c2: '30'};
+/* One list of papers. Open a single PDF from its row, or tick several and download them together. */
+function pdfPicker(S){
+  var pack = S.pack, papers = S.papers.filter(function(P){ return P.row.pdf_student || P.row.pdf_teacher; });
+  var box = el('div', 'picker'), boxes = [], kind = 'pdf_student';
+  var top = el('label', 'pickall'), allc = el('input'); allc.type = 'checkbox';
+  top.appendChild(allc); top.appendChild(el('span', null, 'Tick all ' + papers.length)); box.appendChild(top);
+  var list = el('ol', 'picklist');
+  papers.forEach(function(P){
+    var p = P.row, li = el('li'), l = el('label'), c = el('input'); c.type = 'checkbox';
+    c.addEventListener('change', sync);
+    l.appendChild(c); l.appendChild(el('span', 'n', String(P.n))); l.appendChild(el('span', 't', p.title)); li.appendChild(l);
+    var btns = el('span', 'pdfbtns');
+    [['pdf_student', 'Paper'], ['pdf_teacher', 'Answers']].forEach(function(k){
+      if(!p[k[0]]) return;
+      var b = el('button', 'btn small', k[1]); b.type = 'button'; b.setAttribute('aria-label', k[1] + ' PDF for paper ' + P.n);
+      b.addEventListener('click', function(){ b.disabled = true; DB.pdf(p[k[0]]).then(function(u){ window.open(u, '_blank', 'noopener'); }).catch(function(){ alertMsg('That PDF could not be opened. Try again in a moment.'); }).then(function(){ b.disabled = false; }); });
+      btns.appendChild(b);
+    });
+    li.appendChild(btns); list.appendChild(li); boxes.push(c);
   });
-  var all = el('button', 'btn small', 'All ' + papers.length); all.type = 'button'; all.addEventListener('click', function(){ setRange(0, papers.length); }); quick.appendChild(all);
-  var none = el('button', 'btn small', 'Clear'); none.type = 'button'; none.addEventListener('click', function(){ setRange(0, 0); }); quick.appendChild(none);
-  box.appendChild(quick); box.appendChild(grid);
-  function radios(label, opts, on){
-    var g = el('div', 'batch-row'); g.setAttribute('role', 'radiogroup'); g.setAttribute('aria-label', label); g.appendChild(el('span', 'blab', label));
-    opts.forEach(function(o, i){
-      var b = el('button', 'btn small' + (i === 0 ? ' main' : ''), o[1]); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', i === 0 ? 'true' : 'false');
-      b.addEventListener('click', function(){ Array.prototype.forEach.call(g.querySelectorAll('button'), function(x){ x.classList.remove('main'); x.setAttribute('aria-checked', 'false'); }); b.classList.add('main'); b.setAttribute('aria-checked', 'true'); on(o[0]); sync(); });
-      g.appendChild(b);
-    });
-    return g;
-  }
-  box.appendChild(radios('Which', [['pdf_student', 'Student'], ['pdf_teacher', 'Answer key'], ['both', 'Both']], function(v){ kind = v; }));
-  box.appendChild(radios('As', [[false, 'ZIP of separate PDFs'], [true, 'One PDF to print']], function(v){ joined = v; }));
-  var go = el('button', 'btn main', ''); go.type = 'button'; var msg = el('p', 'small muted'); msg.setAttribute('aria-live', 'polite');
-  var act = el('div', 'batch-row'); act.appendChild(go); act.appendChild(msg); box.appendChild(act);
-  function files(){
-    var out = [];
-    /* students first, then answer keys: a joined PDF prints the class set in one go, keys at the end */
-    (kind === 'both' ? ['pdf_student', 'pdf_teacher'] : [kind]).forEach(function(k){
-      papers.forEach(function(P, i){ if(pick[i] && P.row[k]) out.push({P: P, path: P.row[k], k: k}); });
-    });
-    return out;
-  }
+  box.appendChild(list);
+  allc.addEventListener('change', function(){ boxes.forEach(function(c){ c.checked = allc.checked; }); sync(); });
+  /* The bar for the ticked papers */
+  var bar = el('div', 'pickbar'), count = el('b', null, ''), msg = el('p', 'small muted'); msg.setAttribute('aria-live', 'polite');
+  var which = el('div', 'batch-row'); which.setAttribute('role', 'radiogroup'); which.setAttribute('aria-label', 'Which PDFs');
+  [['pdf_student', 'Papers'], ['pdf_teacher', 'Answers'], ['both', 'Both']].forEach(function(o, i){
+    var b = el('button', 'btn small' + (i === 0 ? ' main' : ''), o[1]); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', i === 0 ? 'true' : 'false');
+    b.addEventListener('click', function(){ Array.prototype.forEach.call(which.querySelectorAll('button'), function(x){ x.classList.remove('main'); x.setAttribute('aria-checked', 'false'); }); b.classList.add('main'); b.setAttribute('aria-checked', 'true'); kind = o[0]; });
+    which.appendChild(b);
+  });
+  var one = el('button', 'btn main', 'Download as one PDF'), zip = el('button', 'btn', 'Download as a ZIP'); one.type = zip.type = 'button';
+  var act = el('div', 'batch-row'); act.appendChild(one); act.appendChild(zip);
+  bar.appendChild(count); bar.appendChild(which); bar.appendChild(act); bar.appendChild(msg); box.appendChild(bar);
+  function picked(){ return papers.filter(function(P, i){ return boxes[i].checked; }); }
   function sync(){
-    var f = files(), n = f.length;
-    go.disabled = !n; go.textContent = n ? 'Download ' + n + (n === 1 ? ' PDF' : ' PDFs') : 'Pick some papers';
+    var n = picked().length; bar.hidden = !n; count.textContent = n + (n === 1 ? ' paper ticked' : ' papers ticked');
+    allc.checked = n === papers.length; allc.indeterminate = n > 0 && n < papers.length; msg.textContent = '';
   }
-  go.addEventListener('click', function(){
-    var f = files(); if(!f.length) return;
+  function run(joined){
+    var f = [];
+    /* papers first, then answers: a joined PDF prints the class set in one go, answers at the end */
+    (kind === 'both' ? ['pdf_student', 'pdf_teacher'] : [kind]).forEach(function(k){ picked().forEach(function(P){ if(P.row[k]) f.push({P: P, path: P.row[k], k: k}); }); });
+    if(!f.length) return;
     var nums = f.map(function(x){ return x.P.n; }), lo = Math.min.apply(null, nums), hi = Math.max.apply(null, nums);
     var base = 'johnplusexams-' + pack + '-paper' + (lo === hi ? '-' + lo : 's-' + lo + '-' + hi) + (kind === 'both' ? '' : (kind === 'pdf_student' ? '-student' : '-answer-key'));
-    go.disabled = true; msg.textContent = 'Getting the PDFs...';
+    one.disabled = zip.disabled = true; msg.textContent = 'Getting ' + f.length + (f.length === 1 ? ' PDF...' : ' PDFs...');
     Promise.all([lib(joined ? 'pdf' : 'zip')].concat(f.map(function(x){
       return DB.pdf(x.path).then(function(u){ return fetch(u); }).then(function(r){ if(!r.ok) throw new Error('fetch'); return r.arrayBuffer(); });
     }))).then(function(r){
@@ -436,8 +431,9 @@ function pdfBatch(S){
       var z = new L();
       f.forEach(function(x, i){ z.file(pack + '-paper-' + String(x.P.n).padStart(2, '0') + (x.k === 'pdf_student' ? '-student' : '-answer-key') + '.pdf', bufs[i]); });
       return z.generateAsync({type: 'blob'}).then(function(b){ saveBlob(b, base + '.zip'); });
-    }).then(function(){ msg.textContent = 'Done. Check your downloads.'; }).catch(function(e){ console.error(e); msg.textContent = 'Something went wrong. Try fewer papers, or try again in a moment.'; }).then(function(){ sync(); });
-  });
+    }).then(function(){ msg.textContent = 'Done. Check your downloads.'; }).catch(function(e){ console.error(e); msg.textContent = 'Something went wrong. Try fewer papers, or try again in a moment.'; }).then(function(){ one.disabled = zip.disabled = false; });
+  }
+  one.addEventListener('click', function(){ run(true); }); zip.addEventListener('click', function(){ run(false); });
   sync();
   return box;
 }
@@ -452,9 +448,12 @@ function levelPanel(S, acc, attempts){
   S.papers.forEach(function(P){ list.appendChild(paperCard(P)); });
   sec.appendChild(list); panel.appendChild(sec);
   if(S.papers.some(function(P){ return P.row.pdf_student || P.row.pdf_teacher; })){
-    var det = el('details', 'sheet pdfs'); det.appendChild(el('summary', null, 'PDFs to print (' + PACKS[pack].level + ')'));
-    det.appendChild(el('p', 'muted small', 'One part per A4 page. The answer key PDF has the explanations.'));
-    det.appendChild(pdfBatch(S)); det.appendChild(el('h3', 'one-by-one', 'One at a time')); det.appendChild(pdfRows(S)); panel.appendChild(det);
+    var ps = el('section', 'sheet pdfs'); ps.setAttribute('aria-label', 'Print and download');
+    var h = el('div', 'sheet-head'); h.style.borderColor = 'var(--ink)'; h.appendChild(el('h2', null, 'Print and download')); h.appendChild(el('span', 'lv', PACKS[pack].level)); ps.appendChild(h);
+    ps.appendChild(bookCard(pack));
+    ps.appendChild(el('h3', null, 'Single papers'));
+    ps.appendChild(el('p', 'muted small', 'Each paper is four A4 pages, one part per page. The answers PDF has the key and the explanations. Tick a few to download them together.'));
+    ps.appendChild(pdfPicker(S)); panel.appendChild(ps);
   }
   return panel;
 }
