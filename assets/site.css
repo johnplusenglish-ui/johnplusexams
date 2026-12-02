@@ -357,3 +357,5 @@ details p{margin-top:8px;color:var(--soft);max-width:var(--read)}
   .pdfs-strip{flex-direction:column;align-items:flex-start}
 }
 body{overflow-x:clip}
+.pg-demo .g-narrow{display:none}
+@media (max-width:560px){.pg-demo .g-wide{display:none}.pg-demo .g-narrow{display:block}}
