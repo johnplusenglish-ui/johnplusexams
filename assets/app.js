@@ -14,7 +14,7 @@ var PACKS = {
   c1: {name: 'C1 Advanced · Use of English', short: 'C1 Use of English', level: 'C1', page: '/c1-use-of-english/', products: ['c1', 'c1-student', 'c1-teacher']},
   c2: {name: 'C2 Proficiency · Use of English', short: 'C2 Use of English', level: 'C2', page: '/pricing/', products: ['c2']}
 };
-/* b2 and c2 are not on sale yet: their sections only show for someone given access by hand. Point page at the level page once it exists. */
+/* b2 and c2 have no level page yet, so their page is pricing. */
 
 function $(id){ return document.getElementById(id); }
 function el(t, c, x){ var n = document.createElement(t); if(c) n.className = c; if(x != null) n.textContent = x; return n; }
