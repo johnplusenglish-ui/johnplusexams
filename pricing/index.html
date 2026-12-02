@@ -20,7 +20,7 @@
 @font-face{font-family:'Outfit';font-style:normal;font-weight:100 900;font-display:swap;src:url(/assets/fonts/outfit-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF}
 @font-face{font-family:'Outfit';font-style:normal;font-weight:100 900;font-display:swap;src:url(/assets/fonts/outfit-latin.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
 </style>
-<link rel="stylesheet" href="/assets/site.css?v=6cefba29">
+<link rel="stylesheet" href="/assets/site.css?v=05b353ba">
 </head>
 <body data-page="pricing">
 <a class="sr" href="#main">Skip to the content</a>
@@ -37,37 +37,53 @@
 <section class="stack" style="padding-top:clamp(10px,3vw,30px)">
   <div class="sec-head"><p class="eyebrow">Pricing</p><h1>One payment, 12 months.</h1><p>No subscription. Nothing renews automatically. Prices include VAT where it applies.</p></div>
   <div class="grid3" id="buy">
-    <article class="sheet price featured">
+    <article class="sheet price">
+      <h3>B2 First · Use of English</h3>
+      <p class="amount">€20<small>one payment, 12 months</small></p>
+      <ul class="ticks">
+        <li>30 full Use of English papers online</li>
+        <li>Instant marking and an explanation for every answer</li>
+        <li>My Mistakes and progress</li>
+        <li>Student PDFs, and teacher PDFs with the key and explanations</li>
+        <li>Teachers can use the papers with their own classes</li>
+      </ul>
+      <div class="foot"><a class="btn main" href="#" data-buy="b2" aria-disabled="true">Opening soon</a></div>
+    </article>
+    <article class="sheet price">
       <h3>C1 Advanced · Use of English</h3>
       <p class="amount">€20<small>one payment, 12 months</small></p>
       <ul class="ticks">
-        <li>10 full Use of English papers online</li>
+        <li>30 full Use of English papers online</li>
         <li>Instant marking and an explanation for every answer</li>
         <li>My Mistakes and progress</li>
-        <li>Exam PDFs and answer key PDFs to print</li>
+        <li>Student PDFs, and teacher PDFs with the key and explanations</li>
         <li>Teachers can use the papers with their own classes</li>
       </ul>
       <div class="foot"><a class="btn main" href="#" data-buy="c1" aria-disabled="true">Opening soon</a></div>
     </article>
     <article class="sheet price">
-      <h3>All three levels</h3>
-      <p class="amount">€45<small>one payment, 12 months</small></p>
+      <h3>C2 Proficiency · Use of English</h3>
+      <p class="amount">€20<small>one payment, 12 months</small></p>
       <ul class="ticks">
-        <li>B2 First, C1 Advanced and C2 Proficiency</li>
-        <li>Every paper, explanation and PDF at all three levels</li>
-        <li>€15 less than buying each level on its own</li>
-        <li>Made for teachers with classes at more than one level</li>
+        <li>30 full Use of English papers online</li>
+        <li>Instant marking and an explanation for every answer</li>
+        <li>My Mistakes and progress</li>
+        <li>Student PDFs, and teacher PDFs with the key and explanations</li>
+        <li>Teachers can use the papers with their own classes</li>
       </ul>
-      <div class="foot"><a class="btn" href="#" data-buy="all" aria-disabled="true">Opening soon</a></div>
-    </article>
-    <article class="sheet price level dim">
-      <span class="tag soon">Coming soon</span>
-      <h3>B2 First and C2 Proficiency</h3>
-      <p class="amount">€20<small>each, 12 months</small></p>
-      <p class="muted">The same format, marking and explanations at B2 and C2.</p>
-      <div class="foot"><a class="btn" href="https://www.instagram.com/johnplusenglish/" rel="noopener">Follow for the launch</a></div>
+      <div class="foot"><a class="btn main" href="#" data-buy="c2" aria-disabled="true">Opening soon</a></div>
     </article>
   </div>
+  <article class="sheet price featured bundle">
+    <div>
+      <h3>All three levels</h3>
+      <p class="muted">B2 First, C1 Advanced and C2 Proficiency: every paper, explanation and PDF. €15 less than buying each level on its own. Made for teachers with classes at more than one level.</p>
+    </div>
+    <div class="bundle-buy">
+      <p class="amount">€45<small>one payment, 12 months</small></p>
+      <a class="btn main" href="#" data-buy="all" aria-disabled="true">Opening soon</a>
+    </div>
+  </article>
   <p class="small muted">Payments are handled securely by Stripe, which acts as the seller and handles VAT. After paying, sign in with the same email to open your papers.</p>
 </section>
 </main>
