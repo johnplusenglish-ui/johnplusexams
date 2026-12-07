@@ -558,15 +558,24 @@ function reviewPaper(id, data, notes, index){
   gate.textContent = ''; gate.className = 'jpx-gate rvhead';
   gate.appendChild(el('b', null, 'Review: ' + (pk.level || '') + ' paper ' + (pos + 1) + ' of ' + index.length));
   gate.appendChild(el('span', null, row.title || ''));
+  /* A question is unmarked, marked for changing ('flag'), or dealt with ('fixed': the change has been made;
+     the note stays as a record and the question drops off the list of changes). */
   window.__REVIEW__ = {item: function(box, part, it){
-    var q = it.q, n = by[q], w = el('div', 'rv'), b = el('button', 'btn', 'Needs changing'), ta = document.createElement('textarea'), st = el('span', 'st');
-    b.type = 'button'; st.setAttribute('role', 'status'); ta.placeholder = 'What should change? You can leave this empty.'; ta.setAttribute('aria-label', 'What should change in question ' + q);
-    var on = !!(n && n.status === 'flag'); ta.value = n ? (n.note || '') : '';
-    var sv = saver(st, function(){ return on ? DB.setNote({paper_id: id, q: q, part: part, status: 'flag', note: ta.value.trim()}) : DB.delNote(id, q); });
-    function paint(){ b.setAttribute('aria-pressed', on ? 'true' : 'false'); ta.hidden = !on; box.parentNode.classList.toggle('flag', on); }
-    b.addEventListener('click', function(){ on = !on; if(on) by[q] = {q: q, status: 'flag'}; else delete by[q]; paint(); count(); sv.now(); if(on) ta.focus(); });
+    var q = it.q, n = by[q], w = el('div', 'rv'), b = el('button', 'btn', 'Needs changing'), d = el('button', 'btn', 'Dealt with'), ta = document.createElement('textarea'), st = el('span', 'st'), tag = el('span', 'rvdone', 'Dealt with'), was = el('p', 'rvwas');
+    b.type = d.type = 'button'; st.setAttribute('role', 'status'); ta.placeholder = 'What should change? You can leave this empty.'; ta.setAttribute('aria-label', 'What should change in question ' + q);
+    var state = n && (n.status === 'flag' || n.status === 'fixed') ? n.status : ''; ta.value = n ? (n.note || '') : '';
+    var sv = saver(st, function(){ return state ? DB.setNote({paper_id: id, q: q, part: part, status: state, note: ta.value.trim()}) : DB.delNote(id, q); });
+    function paint(){
+      b.setAttribute('aria-pressed', state === 'flag' ? 'true' : 'false'); b.textContent = state === 'fixed' ? 'Mark it again' : 'Needs changing';
+      d.hidden = state !== 'flag'; ta.hidden = state !== 'flag'; tag.hidden = state !== 'fixed';
+      was.hidden = !(state === 'fixed' && ta.value.trim()); was.textContent = 'Your note: ' + ta.value.trim();
+      box.parentNode.classList.toggle('flag', state === 'flag'); box.parentNode.classList.toggle('fixed', state === 'fixed');
+    }
+    function set(v){ state = v; if(v) by[q] = {q: q, status: v}; else delete by[q]; paint(); count(); sv.now(); }
+    b.addEventListener('click', function(){ set(state === 'flag' ? '' : 'flag'); if(state === 'flag') ta.focus(); });
+    d.addEventListener('click', function(){ set('fixed'); });
     ta.addEventListener('input', function(){ sv.soon(); });
-    w.appendChild(b); w.appendChild(st); w.appendChild(ta); box.appendChild(w); paint();
+    w.appendChild(tag); w.appendChild(b); w.appendChild(d); w.appendChild(st); w.appendChild(was); w.appendChild(ta); box.appendChild(w); paint();
   }};
   /* The end of the paper: a note on the whole paper, then on to the next one. */
   var end = el('div', 'sheet rvend'), whole = by[0] || {}, done = whole.status === 'done';
@@ -592,20 +601,22 @@ function reviewPage(user){
     if(!yes){ box.textContent = ''; box.appendChild(el('p', 'empty', 'This page is for checking papers before they go out. Your account does not have it.')); return; }
     var packs = Object.keys(PACKS);
     return Promise.all([DB.notes()].concat(packs.map(function(p){ return DB.index(p); }))).then(function(r){
-      var notes = r[0], by = {}, total = 0, checked = 0, flags = 0, lines = [];
+      var notes = r[0], by = {}, total = 0, checked = 0, flags = 0, fixed = 0, lines = [];
       notes.forEach(function(n){ (by[n.paper_id] = by[n.paper_id] || []).push(n); });
       box.textContent = '';
       packs.forEach(function(p, i){
         var list = r[i + 1]; if(!list.length) return;
         var sec = el('section', 'rvlevel'); sec.id = p; var h = el('h2', null, PACKS[p].level), hc = el('span', 'muted'); h.appendChild(hc); sec.appendChild(h);
-        var ol = el('ol', 'rvrows'), c = 0;
+        var ol = el('ol', 'rvrows'), c = 0, lvFlags = [];
         list.forEach(function(row, k){
           var ns = by[row.id] || [], fl = ns.filter(function(n){ return n.q !== 0 && n.status === 'flag'; }), whole = ns.filter(function(n){ return n.q === 0; })[0];
-          var isDone = !!(whole && whole.status === 'done'); total++; if(isDone){ checked++; c++; } flags += fl.length;
+          var fx = ns.filter(function(n){ return n.q !== 0 && n.status === 'fixed'; });
+          var isDone = !!(whole && whole.status === 'done'); total++; if(isDone){ checked++; c++; } flags += fl.length; fixed += fx.length; lvFlags = lvFlags.concat(fl);
           var li = el('li'), a = el('a', null); a.href = reviewHref(row.id);
           a.appendChild(el('span', 'n', String(k + 1))); a.appendChild(el('span', 't', row.title));
           var chips = el('span', 'chips');
           if(fl.length) chips.appendChild(el('span', 'chip flag', fl.length + ' to change'));
+          if(fx.length) chips.appendChild(el('span', 'chip done', fx.length + ' dealt with'));
           chips.appendChild(el('span', 'chip ' + (isDone ? 'done' : 'todo'), isDone ? 'Checked' : (ns.length ? 'Started' : 'Not checked')));
           a.appendChild(chips); li.appendChild(a); ol.appendChild(li);
           var out = [];
@@ -614,11 +625,22 @@ function reviewPage(user){
           if(out.length) lines.push(PACKS[p].level + ' paper ' + (k + 1) + ' (' + row.id + '), ' + row.title + '\n' + out.join('\n'));
         });
         hc.textContent = ' ' + c + ' of ' + list.length + ' checked';
+        if(lvFlags.length){
+          /* When the papers session has made the changes: clear a whole level's list in one go (second press confirms). */
+          var all = el('button', 'btn small rvall', 'Mark all ' + lvFlags.length + ' as dealt with'), lab = all.textContent; all.type = 'button';
+          all.addEventListener('click', function(){
+            if(!all.dataset.sure){ all.dataset.sure = '1'; all.textContent = 'Press again to confirm'; setTimeout(function(){ delete all.dataset.sure; if(!all.disabled) all.textContent = lab; }, 4000); return; }
+            all.disabled = true; all.textContent = 'Saving...';
+            Promise.all(lvFlags.map(function(n){ return DB.setNote({paper_id: n.paper_id, q: n.q, part: n.part, status: 'fixed', note: n.note || ''}); }))
+              .then(function(){ location.hash = p; location.reload(); }).catch(function(){ all.disabled = false; all.textContent = 'Not saved. Try again'; });
+          });
+          h.appendChild(all);
+        }
         sec.appendChild(ol); box.appendChild(sec);
       });
       sum.hidden = false; sum.textContent = '';
       sum.appendChild(el('p', 'big', checked + ' of ' + total + ' papers checked'));
-      sum.appendChild(el('p', 'muted', flags ? flags + (flags === 1 ? ' question' : ' questions') + ' marked for changing.' : 'Nothing marked for changing yet.'));
+      sum.appendChild(el('p', 'muted', (flags ? flags + (flags === 1 ? ' question' : ' questions') + ' marked for changing.' : (fixed ? 'Nothing left to change.' : 'Nothing marked for changing yet.')) + (fixed ? ' ' + fixed + ' dealt with.' : '')));
       if(lines.length){
         var out = $('rvout'); out.hidden = false;
         var ta = $('rvtext'); ta.value = lines.join('\n\n');
