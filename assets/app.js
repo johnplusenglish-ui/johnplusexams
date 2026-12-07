@@ -352,8 +352,9 @@ function saveBlob(blob, name){
    folder as the papers' PDFs; the card shows only once the book is there. */
 function bookCard(pack){
   /* The file name carries the edition: a new edition goes up beside the old one under the next number,
-     then this line moves on. v2 is the first edition with the guide to the four parts. */
-  var path = pack + '/' + pack + '-use-of-english-book-v2.pdf', card = el('div', 'bookcard'); card.hidden = true;
+     then this line moves on. v2 was the first edition with the guide to the four parts; v3 follows John's
+     review of the B2 papers (December 2026). */
+  var path = pack + '/' + pack + '-use-of-english-book-v3.pdf', card = el('div', 'bookcard'); card.hidden = true;
   DB.pdf(path).then(function(){
     var pic = el('div', 'cover'), tx = el('div', 'tx');
     DB.pdf(pack + '/' + pack + '-book-cover.png').then(function(u){ var im = new Image(); im.alt = ''; im.onload = function(){ pic.appendChild(im); }; im.src = u; }).catch(function(){});
