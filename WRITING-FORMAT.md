@@ -184,4 +184,4 @@ Run `--check` first; it covers the items marked (auto).
 
 - `paper_index` has a `kind` column: `uoe` for Use of English papers and `writing` for these. Writing papers are listed in their own section on My papers and never counted with the Use of English papers.
 - `papers.data` holds the JSON above plus the fields the publisher adds.
-- `writing_drafts` holds each student's text, one row for each paper and question, readable and writable only by that student.
+- `practice_drafts` holds each student's text, one row for each paper and question, readable and writable only by that student.
