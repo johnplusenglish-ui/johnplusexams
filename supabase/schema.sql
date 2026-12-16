@@ -143,3 +143,38 @@ drop policy if exists "index for buyers" on paper_index;
 create policy "index for buyers" on paper_index for select to authenticated using (has_pack(pack) or is_reviewer());
 drop policy if exists "papers for buyers" on papers;
 create policy "papers for buyers" on papers for select to authenticated using (has_pack(pack) or is_reviewer());
+
+-- ---------- Writing, speaking and reading papers (added December 2026) ----------
+-- kind: 'uoe' (Use of English), 'writing', 'speaking' or 'reading'.
+-- live: a new paper is loaded with live = false, so only reviewers can open it. Buyers see it once it is switched on:
+--   update paper_index set live = true where pack = 'c1' and kind = 'writing';
+-- Upload a paper's PDFs only when it goes live: the storage rule below is by folder and does not know about live.
+alter table paper_index add column if not exists kind text not null default 'uoe';
+alter table paper_index add column if not exists live boolean not null default true;
+
+drop policy if exists "index for buyers" on paper_index;
+create policy "index for buyers" on paper_index for select to authenticated
+  using ((live and has_pack(pack)) or is_reviewer());
+drop policy if exists "papers for buyers" on papers;
+create policy "papers for buyers" on papers for select to authenticated
+  using ((has_pack(pack) and exists (select 1 from paper_index i where i.id = papers.id and i.live)) or is_reviewer());
+
+-- What a student writes in a writing paper (and, later, their self-check in a speaking test).
+-- One row for each paper and question; q = 0 is the paper's own row (timer, chosen Part 2 question).
+create table if not exists practice_drafts (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  paper_id text not null,
+  q int not null,
+  body text not null default '' check (char_length(body) <= 20000),
+  words int not null default 0,
+  finished_at timestamptz,
+  self jsonb,
+  meta jsonb,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, paper_id, q)
+);
+alter table practice_drafts enable row level security;
+drop policy if exists "own drafts" on practice_drafts;
+create policy "own drafts" on practice_drafts for all to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid() and (has_pack(split_part(paper_id, '-', 1)) or is_reviewer()));

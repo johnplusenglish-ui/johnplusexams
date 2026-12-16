@@ -232,7 +232,7 @@ def main():
         paper = {"id": pid, "pack": a.pack, "kind": "writing", "level": L["level"], "name": "Writing paper %d" % n,
                  "title": row["title"], "minutes": L["minutes"], "tasks": tasks}
         nul = lambda v: q(v) if v else "null"
-        sql.append("insert into paper_index (id, pack, kind, title, topics, sort, pdf_student, pdf_teacher) values (%s, %s, 'writing', %s, %s, %d, %s, %s)\n"
+        sql.append("insert into paper_index (id, pack, kind, live, title, topics, sort, pdf_student, pdf_teacher) values (%s, %s, 'writing', false, %s, %s, %d, %s, %s)\n"
                    "  on conflict (id) do update set kind = excluded.kind, title = excluded.title, topics = excluded.topics, sort = excluded.sort, pdf_student = excluded.pdf_student, pdf_teacher = excluded.pdf_teacher;"
                    % (q(pid), q(a.pack), q(row["title"]), q(row["topics"]), n, nul(row["pdf_student"]), nul(row["pdf_teacher"])))
         sql.append("insert into papers (id, pack, data) values (%s, %s, %s::jsonb)\n  on conflict (id) do update set data = excluded.data;"

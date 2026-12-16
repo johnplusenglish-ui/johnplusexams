@@ -176,7 +176,7 @@ def main():
                 shutil.copy(src, os.path.join(priv, "pdfs", rel))
                 pdfs[kind] = rel
         nul = lambda v: q(v) if v else "null"
-        sql.append("insert into paper_index (id, pack, kind, title, topics, sort, pdf_student, pdf_teacher) values (%s, %s, 'reading', %s, %s, %d, %s, %s)\n"
+        sql.append("insert into paper_index (id, pack, kind, live, title, topics, sort, pdf_student, pdf_teacher) values (%s, %s, 'reading', false, %s, %s, %d, %s, %s)\n"
                    "  on conflict (id) do update set kind = excluded.kind, title = excluded.title, topics = excluded.topics, sort = excluded.sort, pdf_student = excluded.pdf_student, pdf_teacher = excluded.pdf_teacher;"
                    % (q(pid), q(a.pack), q(titles[0]), q(" · ".join(titles[1:])), n, nul(pdfs.get("student")), nul(pdfs.get("teacher"))))
         sql.append("insert into papers (id, pack, data) values (%s, %s, %s::jsonb)\n  on conflict (id) do update set data = excluded.data;"

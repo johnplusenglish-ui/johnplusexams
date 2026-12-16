@@ -261,7 +261,7 @@ def main():
         else:
             topics = " · ".join([t.get("title", "") for t in d["part2"]["tasks"][:2]] + [d["part3"].get("title", "")])
         nul = lambda v: q(v) if v else "null"
-        sql.append("insert into paper_index (id, pack, kind, title, topics, sort, pdf_student, pdf_teacher) values (%s, %s, 'speaking', %s, %s, %d, %s, %s)\n"
+        sql.append("insert into paper_index (id, pack, kind, live, title, topics, sort, pdf_student, pdf_teacher) values (%s, %s, 'speaking', false, %s, %s, %d, %s, %s)\n"
                    "  on conflict (id) do update set kind = excluded.kind, title = excluded.title, topics = excluded.topics, sort = excluded.sort, pdf_student = excluded.pdf_student, pdf_teacher = excluded.pdf_teacher;"
                    % (q(pid), q(a.pack), q(title), q(topics), n, nul(pdfs.get("student")), nul(pdfs.get("teacher"))))
         sql.append("insert into papers (id, pack, data) values (%s, %s, %s::jsonb)\n  on conflict (id) do update set data = excluded.data;"
