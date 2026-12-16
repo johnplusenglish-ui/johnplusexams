@@ -6,6 +6,8 @@ Content sessions write JSON and PDFs into the private folder and run the publish
 
 Paid papers never go in this repo. Not the JSON, not the PDFs, not the seed SQL.
 
+This file covers the Use of English papers. Writing papers have their own contract in `WRITING-FORMAT.md`.
+
 ## 1. Levels at a glance
 
 All three levels use the same JSON shape, the same four parts and the same numbering. Only the Part 4 word limit and the level name change, and the site sets both from the pack.
