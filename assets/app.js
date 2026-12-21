@@ -1213,12 +1213,6 @@ function writingSection(pack, list, states){
 
 /* ---------- speaking: go through the test part by part, then compare with model answers ---------- */
 function speakingHref(id, review){ return '/app/speaking.html?id=' + encodeURIComponent(id) + (review ? '&review=1' : ''); }
-var SCRIT = {
-  b2: [['gv', 'Grammar and Vocabulary', 'Did I use a range of grammar and words, not only the simplest ones, with few mistakes?']],
-  c: [['gr', 'Grammatical Resource', 'Did I use a range of grammar, including longer sentences, with few mistakes?'], ['lr', 'Lexical Resource', 'Did I use precise words and natural phrases, and find a way round any word I didn\'t know?']]
-};
-var SCRIT_ALL = [['dm', 'Discourse Management', 'Did I give full answers with reasons and examples, linked clearly, without long pauses?'], ['pr', 'Pronunciation', 'Was I easy to understand, with natural stress and intonation?'], ['ic', 'Interactive Communication', 'Did I react to what was said, ask the other person things and keep the talk moving?']];
-function scrit(pack){ return (pack === 'b2' ? SCRIT.b2 : SCRIT.c).concat(SCRIT_ALL); }
 function cap(s){ s = String(s || '').trim(); return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
 function stop(s){ s = String(s || '').trim(); return /[.?!]$/.test(s) ? s : s + '.'; }
 function qText(x){ return typeof x === 'string' ? x : (x.q + (x.follow && x.follow.length ? ' (' + x.follow.join(' ') + ')' : '')); }
@@ -1356,42 +1350,34 @@ function sBank(D, pk){
   var ul = el('ul', 'sbank'); ((D.bank || {})[pk] || []).forEach(function(x){ ul.appendChild(el('li', null, x)); });
   return ul;
 }
-function sSelf(pack, self, onChange){
-  var box = el('div', 'wself'), tot = el('p', 'wtotal'), C = scrit(pack);
-  self.marks = self.marks || {};
-  function total(){ var s = 0, n = 0; C.forEach(function(c){ if(self.marks[c[0]] != null){ s += self.marks[c[0]]; n++; } }); tot.textContent = n === C.length ? 'Your own estimate: ' + s + ' out of ' + (5 * C.length) : 'Give yourself a mark for each one to see your total.'; }
-  box.appendChild(el('p', 'muted', 'Listen to your recording if you made one, then be honest with yourself. 5 is a top-band answer at this level, 3 is a pass.'));
-  C.forEach(function(c){
-    var fs = el('fieldset'); fs.appendChild(el('legend', null, c[1])); fs.appendChild(el('p', 'smuted', c[2]));
-    if(onChange){
-      var row = el('div', 'wscore'); row.setAttribute('role', 'radiogroup'); row.setAttribute('aria-label', 'Your mark for ' + c[1]); row.appendChild(el('span', null, 'Your mark'));
-      [0, 1, 2, 3, 4, 5].forEach(function(v){
-        var b = el('button', 'btn small', String(v)); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', self.marks[c[0]] === v ? 'true' : 'false');
-        b.addEventListener('click', function(){ self.marks[c[0]] = v; Array.prototype.forEach.call(row.querySelectorAll('button'), function(x){ x.setAttribute('aria-checked', x === b ? 'true' : 'false'); }); total(); onChange(); });
-        row.appendChild(b);
-      });
-      fs.appendChild(row);
+/* One part of a speaking test as a page: the examiner's words, the questions, the photos and the task. */
+function sPartBody(steps, p, urls, review){
+  var box = el('div', 'spart-body'), ol = null;
+  steps.forEach(function(s){
+    if(s.part !== p || s.end) return;
+    if(s.big){
+      if(!ol){ ol = el('ol', 'sqs'); box.appendChild(ol); }
+      var li = el('li'); if(s.label) li.appendChild(el('span', 'slabel', s.label + (s.extra ? ' (extra)' : '') + ': ')); li.appendChild(document.createTextNode(s.ex));
+      if(s.more) s.more.forEach(function(m){ li.appendChild(el('span', 'smore', m)); });
+      ol.appendChild(li); return;
     }
-    box.appendChild(fs);
+    ol = null;
+    var b = el('div', 'sblock');
+    if(s.label) b.appendChild(el('h3', null, s.label + (s.extra ? ' (extra, for a group of three)' : '')));
+    b.appendChild(el('p', 'sinstr', s.ex));
+    if(s.printed && s.printed.length){ var pq = el('div', 'sprinted'); s.printed.forEach(function(q){ pq.appendChild(el('p', null, q)); }); b.appendChild(pq); }
+    if(s.photos) b.appendChild(sPhotos(s.photos, urls, review));
+    if(s.sheet && /two minutes/.test(s.ex)) b.appendChild(sSheet(s.sheet));
+    if(s.card) b.appendChild(sCard(s.card));
+    box.appendChild(b);
   });
-  if(onChange){ total(); box.appendChild(tot); }
   return box;
 }
-function sBeep(){
-  try{
-    var A = window.AudioContext || window.webkitAudioContext; if(!A) return;
-    var a = sBeep.ctx = sBeep.ctx || new A(), o = a.createOscillator(), g = a.createGain();
-    o.frequency.value = 660; g.gain.setValueAtTime(0.0001, a.currentTime); g.gain.exponentialRampToValueAtTime(0.15, a.currentTime + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + 0.5);
-    o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + 0.55);
-  }catch(e){}
-}
-function sSay(text){
-  try{
-    var S = window.speechSynthesis; if(!S) return false;
-    S.cancel(); var u = new SpeechSynthesisUtterance(text), vs = S.getVoices();
-    var v = vs.filter(function(x){ return /en-GB/i.test(x.lang); })[0] || vs.filter(function(x){ return /^en/i.test(x.lang); })[0];
-    if(v) u.voice = v; u.lang = v ? v.lang : 'en-GB'; u.rate = 0.95; S.speak(u); return true;
-  }catch(e){ return false; }
+function sAnswers(D, pack, p){
+  var box = el('div', 'sanswers');
+  (pack === 'c2' && p === 'part3' ? ['part3', 'discussion'] : [p]).forEach(function(k){ box.appendChild(sModels(D, pack, k)); });
+  box.appendChild(el('h4', null, 'Useful language')); box.appendChild(sBank(D, p));
+  return box;
 }
 
 function speakingPage(user){
@@ -1407,132 +1393,31 @@ function speakingPage(user){
     var urls = {};
     var photos = Promise.all(srcs.map(function(s){ return DB.photo(s).then(function(u){ urls[s] = u; }).catch(function(){}); }));
     if(r[1]) return Promise.all([DB.notes(id), DB.index(pack), photos]).then(function(x){ gate.remove(); speakingReview(id, D, x[0], onlyKind(x[1], 'speaking'), urls); });
-    return Promise.all([DB.drafts(id).catch(function(){ return []; }), photos]).then(function(x){ gate.remove(); speakingTest(id, D, x[0], urls); });
+    return Promise.all([DB.drafts(id).catch(function(){ return []; }), photos]).then(function(x){ gate.remove(); speakingPaper(id, D, x[0], urls); });
   }).catch(function(e){
     console.error(e);
     gate.textContent = 'This test is part of a pack your account does not have yet. ';
     var a = el('a', null, 'See the ' + (pk.level || 'C1') + ' pack'); a.href = (pk.page || '/pricing/') + '#pricing'; gate.appendChild(a);
   });
 
-  function speakingTest(id, D, rows, urls){
-    var parts = sParts(pack), steps = sSteps(D, pack), st = {}, mode = LS.get('jpx-sp-mode', 'alone'), mic = null, recs = {}, at = -1, timer = null;
-    rows.forEach(function(x){ if(x.q > 0) st[x.q] = {finished_at: x.finished_at || null, self: x.self || {}}; });
-    var stage = el('div', 'sheet sstage'); root.appendChild(stage);
-    function partNo(p){ return parts.indexOf(p) + 1; }
-    function firstOf(p){ for(var i = 0; i < steps.length; i++) if(steps[i].part === p) return i; return 0; }
-    function cleanup(){ if(timer){ timer.stop(true); timer = null; } try{ window.speechSynthesis && window.speechSynthesis.cancel(); }catch(e){} }
-    function partBar(cur){
-      var bar = el('div', 'sparts'); bar.setAttribute('aria-label', 'Parts of the test');
-      parts.forEach(function(p){
-        var n = partNo(p), b = el('button', 'spart'); b.type = 'button';
-        b.appendChild(el('b', null, 'Part ' + n)); b.appendChild(el('span', null, SPARTNAME[pack][p]));
-        if(st[n] && st[n].finished_at) b.appendChild(el('span', 'chip done', 'Done'));
-        if(p === cur) b.setAttribute('aria-current', 'step');
-        b.addEventListener('click', function(){ go(firstOf(p)); });
-        bar.appendChild(b);
-      });
-      return bar;
-    }
-    function start(){
-      cleanup(); at = -1; stage.textContent = '';
-      stage.appendChild(partBar(null));
-      stage.appendChild(el('h2', null, 'Before you start'));
-      stage.appendChild(el('p', null, 'The test goes one screen at a time, as in the exam. Each screen has the examiner\'s words and a timer you can start when you\'re ready. After each part you see model answers, useful language and a check of how you did.'));
-      var ch = el('div', 'wchoose'); ch.setAttribute('role', 'radiogroup'); ch.setAttribute('aria-label', 'How you are doing the test');
-      [['alone', 'On my own', 'Answer every question yourself, including the ones for the other candidate.'], ['partner', 'With a partner', 'Take turns as candidate A and B, as in the exam.']].forEach(function(o){
-        var b = el('button', 'wopt'); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', mode === o[0] ? 'true' : 'false');
-        b.appendChild(el('b', null, o[1])); b.appendChild(el('span', null, o[2]));
-        b.addEventListener('click', function(){ mode = o[0]; LS.set('jpx-sp-mode', mode); Array.prototype.forEach.call(ch.children, function(x){ x.setAttribute('aria-checked', x === b ? 'true' : 'false'); }); });
-        ch.appendChild(b);
-      });
-      stage.appendChild(ch);
-      var ml = el('label', 'wtick smic'), cb = el('input'); cb.type = 'checkbox'; cb.checked = !!mic;
-      ml.appendChild(cb); ml.appendChild(el('span', null, 'Record myself with the microphone. Recordings stay on this device and are gone when you close the page.'));
-      var mst = el('p', 'smuted'); mst.setAttribute('role', 'status');
-      cb.addEventListener('change', function(){
-        if(!cb.checked){ if(mic){ mic.getTracks().forEach(function(t){ t.stop(); }); mic = null; } mst.textContent = ''; return; }
-        if(!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder)){ cb.checked = false; mst.textContent = 'This browser can\'t record. You can still do the test.'; return; }
-        navigator.mediaDevices.getUserMedia({audio: true}).then(function(s){ mic = s; mst.textContent = 'The microphone is on. Each timer you start also records you.'; }).catch(function(){ cb.checked = false; mst.textContent = 'The microphone wasn\'t allowed. You can still do the test.'; });
-      });
-      stage.appendChild(ml); stage.appendChild(mst);
-      var go1 = el('button', 'btn main', 'Start Part 1'); go1.type = 'button'; go1.addEventListener('click', function(){ go(0); });
-      var acts = el('div', 'wacts'); acts.appendChild(go1); stage.appendChild(acts);
-    }
-    function clock(s, box){
-      /* A countdown that beeps at the end and never stops the student. Starting it also records, if the microphone is on. */
-      var row = el('div', 'sclock'), face = el('span', 'stime', fmtClock(s.secs)), b = el('button', 'btn', 'Start the timer'), left = s.secs, iv = null, rec = null, chunks = [], play = el('div', 'splay');
-      b.type = 'button'; face.setAttribute('role', 'timer'); face.setAttribute('aria-live', 'off');
-      function show(){ face.textContent = (left < 0 ? '+' : '') + fmtClock(left); face.classList.toggle('over', left < 0); }
-      function stopIt(silent){
-        if(iv){ clearInterval(iv); iv = null; }
-        if(rec && rec.state !== 'inactive'){ try{ rec.stop(); }catch(e){} }
-        if(!silent){ b.textContent = 'Start again'; }
-      }
-      function paintRec(url){ play.textContent = ''; if(!url) return; play.appendChild(el('span', 'smuted', 'Your recording')); var au = el('audio'); au.controls = true; au.src = url; play.appendChild(au); }
+  /* The student's view: one part at a time, like the Use of English papers, with the model answers under a button. */
+  function speakingPaper(id, D, rows, urls){
+    var parts = sParts(pack), steps = sSteps(D, pack), seen = {};
+    rows.forEach(function(x){ if(x.q > 0 && x.finished_at) seen[x.q] = true; });
+    var panels = parts.map(function(p, i){
+      var n = i + 1, sh = el('div', 'sheet spaper');
+      var head = el('div', 'sheet-head'); head.appendChild(el('h2', null, 'Part ' + n)); head.appendChild(el('span', 'lv', SPARTNAME[pack][p])); sh.appendChild(head);
+      sh.appendChild(sPartBody(steps, p, urls, false));
+      var ans = sAnswers(D, pack, p); ans.hidden = true;
+      var b = el('button', 'btn main', 'Show model answers'); b.type = 'button'; b.setAttribute('aria-expanded', 'false');
       b.addEventListener('click', function(){
-        if(iv){ stopIt(); return; }
-        var idx = at;
-        left = s.secs; show(); b.textContent = 'Stop';
-        if(mic){ try{ chunks = []; rec = new MediaRecorder(mic); rec.ondataavailable = function(e){ if(e.data && e.data.size) chunks.push(e.data); }; rec.onstop = function(){ if(!chunks.length) return; if(recs[idx]) URL.revokeObjectURL(recs[idx]); recs[idx] = URL.createObjectURL(new Blob(chunks, {type: rec.mimeType || 'audio/webm'})); paintRec(recs[idx]); }; rec.start(); }catch(e){ rec = null; } }
-        iv = setInterval(function(){ left--; show(); if(left === 0){ sBeep(); face.setAttribute('aria-live', 'polite'); } if(left < -59) stopIt(); }, 1000);
+        ans.hidden = !ans.hidden; b.textContent = ans.hidden ? 'Show model answers' : 'Hide model answers'; b.setAttribute('aria-expanded', ans.hidden ? 'false' : 'true');
+        if(!ans.hidden && !seen[n]){ seen[n] = true; DB.saveDraft({paper_id: id, q: n, body: '', words: 0, finished_at: new Date().toISOString(), self: {}, meta: {}}).catch(function(){}); }
       });
-      row.appendChild(face); row.appendChild(b); box.appendChild(row); box.appendChild(play); paintRec(recs[at]);
-      return {stop: stopIt};
-    }
-    function go(i){
-      cleanup(); at = i; stage.textContent = '';
-      var s = steps[i], n = partNo(s.part);
-      if(s.end && !(st[n] && st[n].finished_at)) st[n] = {finished_at: new Date().toISOString(), self: (st[n] || {}).self || {}};
-      stage.appendChild(partBar(s.part));
-      if(s.end) return endOfPart(s.part, n);
-      var inPart = steps.filter(function(x){ return x.part === s.part && !x.end; }), k = inPart.indexOf(s) + 1;
-      var top = el('p', 'smuted sstep', 'Part ' + n + ' · ' + k + ' of ' + inPart.length + (s.set ? ' · ' + s.set : '') + (s.label ? ' · ' + s.label : ''));
-      stage.appendChild(top);
-      if(s.extra) stage.appendChild(el('p', 'snote', pack === 'c2' ? 'This card is the extra one used when there are three candidates. Use it for more practice.' : 'This task is the extra one used when there are three candidates. Use it for more practice.'));
-      var exb = el('div', 'sex' + (s.big ? ' big' : ''));
-      exb.appendChild(el('span', 'swho', 'Examiner'));
-      exb.appendChild(el('p', null, s.ex));
-      if(s.more) s.more.forEach(function(m){ exb.appendChild(el('p', 'smore', m)); });
-      var say = el('button', 'btn small', 'Hear the examiner'); say.type = 'button';
-      say.addEventListener('click', function(){ if(!sSay([s.ex].concat(s.more || []).join(' '))) say.textContent = 'Not available in this browser'; });
-      if(window.speechSynthesis) exb.appendChild(say);
-      stage.appendChild(exb);
-      if(s.printed && s.printed.length){ var pq = el('div', 'sprinted'); s.printed.forEach(function(q){ pq.appendChild(el('p', null, q)); }); stage.appendChild(pq); }
-      if(s.photos) stage.appendChild(sPhotos(s.photos, urls));
-      if(s.sheet) stage.appendChild(sSheet(s.sheet));
-      if(s.card) stage.appendChild(sCard(s.card));
-      var hint = s.hint || (mode === 'alone' && s.part === 'part3' && pack !== 'c2' ? 'On your own, give your view on each idea and say why, then compare with the model conversation.' : (mode === 'alone' && s.part === 'part2' && pack === 'c2' ? 'On your own, talk through the pictures as if you were sharing your ideas, then compare with the model conversation.' : ''));
-      if(hint) stage.appendChild(el('p', 'snote', hint));
-      if(s.secs) timer = clock(s, stage);
-      nav(i);
-    }
-    function nav(i){
-      var acts = el('div', 'wacts snav'), back = el('button', 'btn', i > 0 ? 'Back' : 'Start screen'), next = el('button', 'btn main', steps[i + 1] && steps[i + 1].end ? 'Finish Part ' + partNo(steps[i].part) : 'Next');
-      back.type = next.type = 'button';
-      back.addEventListener('click', function(){ if(i > 0) go(i - 1); else start(); });
-      next.addEventListener('click', function(){ go(i + 1); window.scrollTo(0, Math.max(0, root.offsetTop - 10)); });
-      acts.appendChild(back); acts.appendChild(next); stage.appendChild(acts);
-    }
-    function endOfPart(p, n){
-      var row = st[n] = st[n] || {finished_at: null, self: {}}, self = row.self = row.self || {};
-      if(!row.finished_at) row.finished_at = new Date().toISOString();
-      var sst = el('span', 'smuted'); sst.setAttribute('role', 'status');
-      var sv = saver(sst, function(){ return DB.saveDraft({paper_id: id, q: n, body: '', words: 0, finished_at: row.finished_at, self: self, meta: {mode: mode}}); });
-      sv.now();
-      stage.appendChild(el('h2', null, 'Part ' + n + ' done'));
-      var pk2 = pack === 'c2' && p === 'part3' ? ['part3', 'discussion'] : [p];
-      var models = el('div'); pk2.forEach(function(k){ models.appendChild(sModels(D, pack, k)); });
-      var bank = el('div'); bank.appendChild(el('p', 'muted', 'Phrases that work well in this part. Try a few of them next time.')); bank.appendChild(sBank(D, p));
-      var check = el('div'); check.appendChild(sSelf(pack, self, function(){ sv.soon(); })); check.appendChild(sst);
-      stage.appendChild(tabset(['Models', 'Language', 'Your check'], [models, bank, check], 'After Part ' + n));
-      var acts = el('div', 'wacts snav'), nx = parts[parts.indexOf(p) + 1];
-      var again = el('button', 'btn', 'Do Part ' + n + ' again'); again.type = 'button'; again.addEventListener('click', function(){ go(firstOf(p)); });
-      var next = el('button', 'btn main', nx ? 'Go on to Part ' + (n + 1) : 'Back to My papers'); next.type = 'button';
-      next.addEventListener('click', function(){ if(nx){ go(firstOf(nx)); window.scrollTo(0, Math.max(0, root.offsetTop - 10)); } else location.href = '/app/'; });
-      acts.appendChild(again); acts.appendChild(next); stage.appendChild(acts);
-    }
-    window.addEventListener('pagehide', cleanup);
-    start();
+      var acts = el('div', 'wacts'); acts.appendChild(b); sh.appendChild(acts); sh.appendChild(ans);
+      return sh;
+    });
+    root.appendChild(tabset(parts.map(function(p, i){ return 'Part ' + (i + 1); }), panels, 'Parts of the test'));
   }
 
   function speakingReview(id, D, notes, index, urls){
@@ -1547,18 +1432,7 @@ function speakingPage(user){
     parts.forEach(function(p, i){
       var n = i + 1, sh = el('div', 'sheet wreview sreview');
       sh.appendChild(el('h2', null, 'Part ' + n + ' · ' + SPARTNAME[pack][p]));
-      steps.forEach(function(s){
-        if(s.part !== p || s.end) return;
-        var b = el('div', 'srvstep');
-        if(s.label || s.set) b.appendChild(el('p', 'slabel', (s.set || s.label) + (s.extra ? ' (extra)' : '')));
-        b.appendChild(el('p', s.big ? 'sqaq' : null, s.ex));
-        if(s.more) s.more.forEach(function(m){ b.appendChild(el('p', 'smore', m)); });
-        if(s.printed) s.printed.forEach(function(q){ b.appendChild(el('p', 'smuted', 'Printed: ' + q)); });
-        if(s.photos) b.appendChild(sPhotos(s.photos, urls, true));
-        if(s.sheet && /two minutes/.test(s.ex)) b.appendChild(sSheet(s.sheet));
-        if(s.card) b.appendChild(sCard(s.card));
-        sh.appendChild(b);
-      });
+      sh.appendChild(sPartBody(steps, p, urls, true));
       sh.appendChild(el('h3', null, 'Model answers'));
       (pack === 'c2' && p === 'part3' ? ['part3', 'discussion'] : [p]).forEach(function(k){ sh.appendChild(sModels(D, pack, k)); });
       sh.appendChild(el('h3', null, 'Useful language')); sh.appendChild(sBank(D, p));
@@ -1593,7 +1467,7 @@ function speakingSection(pack, list, states){
   });
   var ph = el('div', 'sheet-head'); ph.style.borderColor = 'var(--ink)';
   ph.appendChild(el('h2', null, 'Speaking')); ph.appendChild(el('span', 'lv', done + ' of ' + list.length + ' finished')); sec.appendChild(ph);
-  sec.appendChild(el('p', 'muted', 'Go through a full test with the examiner\'s questions, the photos and a timer for each part, alone or with a partner. After each part you compare with model answers and check yourself on the exam criteria.'));
+  sec.appendChild(el('p', 'muted', 'Full speaking tests with the examiner\'s questions and the photos, part by part, and model answers for every part.'));
   sec.appendChild(cards);
   if(list.some(function(p){ return p.pdf_student || p.pdf_teacher; })){
     var det = el('details', 'wpdfs'); det.appendChild(el('summary', null, 'Print the speaking tests'));
