@@ -52,6 +52,7 @@ var Demo = {
   },
   resolve: function(paperId, q){ var l = LS.get('jpx-demo-mistakes', []); l.forEach(function(m){ if(m.paper_id === paperId && m.q === q) m.resolved = true; }); LS.set('jpx-demo-mistakes', l); return Promise.resolve(); },
   pdf: function(path){ return Promise.resolve('/private-demo/pdf/' + path.split('/').pop()); },
+  photo: function(path){ return Promise.resolve('/private-demo/' + path); },
   reviewer: function(){ return Promise.resolve(true); },
   notes: function(paperId){ return Promise.resolve(LS.get('jpx-demo-notes', []).filter(function(n){ return !paperId || n.paper_id === paperId; })); },
   setNote: function(n){ var l = LS.get('jpx-demo-notes', []).filter(function(x){ return !(x.paper_id === n.paper_id && x.q === n.q); }); n.updated_at = new Date().toISOString(); l.push(n); LS.set('jpx-demo-notes', l); return Promise.resolve(); },
@@ -83,6 +84,8 @@ var Live = {
   },
   resolve: function(paperId, q){ return sb.from('mistakes').update({resolved: true}).eq('paper_id', paperId).eq('q', q); },
   pdf: function(path, saveAs){ return sb.storage.from('pdfs').createSignedUrl(path, 3600, saveAs ? {download: saveAs} : undefined).then(function(r){ if(r.error) throw r.error; return r.data.signedUrl; }); },
+  /* A speaking photo, from the same private bucket as the PDFs. */
+  photo: function(path){ return Live.pdf(path); },
   /* Review mode is for the people listed in the reviewers table; the database decides, not this file. */
   reviewer: function(){ return sb.from('reviewers').select('email').limit(1).then(function(r){ return !r.error && !!(r.data && r.data.length); }).catch(function(){ return false; }); },
   notes: function(paperId){ var q = sb.from('review_notes').select('paper_id,q,part,status,note,updated_at'); if(paperId) q = q.eq('paper_id', paperId); return q.order('paper_id').order('q').then(function(r){ if(r.error) throw r.error; return r.data; }); },
@@ -451,7 +454,7 @@ function pdfPicker(S){
   sync();
   return box;
 }
-function levelPanel(S, acc, attempts, wlist, wstates){
+function levelPanel(S, acc, attempts, wlist, wstates, slist){
   var pack = S.pack, panel = el('div', 'stack');
   panel.appendChild(progressView(S, attempts));
   var sec = el('section'); sec.setAttribute('aria-label', PACKS[pack].name + ' papers');
@@ -462,6 +465,7 @@ function levelPanel(S, acc, attempts, wlist, wstates){
   S.papers.forEach(function(P){ list.appendChild(paperCard(P)); });
   sec.appendChild(list); panel.appendChild(sec);
   if(wlist && wlist.length) panel.appendChild(writingSection(pack, wlist, wstates || []));
+  if(slist && slist.length) panel.appendChild(speakingSection(pack, slist, wstates || []));
   if(S.papers.some(function(P){ return P.row.pdf_student || P.row.pdf_teacher; })){
     var ps = el('section', 'sheet pdfs'); ps.setAttribute('aria-label', 'Print and download');
     var h = el('div', 'sheet-head'); h.style.borderColor = 'var(--ink)'; h.appendChild(el('h2', null, 'Print and download')); h.appendChild(el('span', 'lv', PACKS[pack].level)); ps.appendChild(h);
@@ -483,11 +487,11 @@ function home(user){
     var owned = Object.keys(PACKS).filter(function(p){ return acc[p]; });
     if(!owned.length){ $('noaccess').hidden = false; return; }
     return Promise.all([DB.draftStates().catch(function(){ return []; })].concat(owned.map(function(p){ return DB.index(p); }))).then(function(rr){
-      var states = rr[0], lists = rr.slice(1), sums = {}, writing = {}, tabs = $('lvtabs'), panel = $('lvpanel'), btns = {};
-      owned.forEach(function(p, n){ sums[p] = summarise(p, onlyKind(lists[n], 'uoe'), bp, all); writing[p] = onlyKind(lists[n], 'writing'); });
+      var states = rr[0], lists = rr.slice(1), sums = {}, writing = {}, speaking = {}, tabs = $('lvtabs'), panel = $('lvpanel'), btns = {};
+      owned.forEach(function(p, n){ sums[p] = summarise(p, onlyKind(lists[n], 'uoe'), bp, all); writing[p] = onlyKind(lists[n], 'writing'); speaking[p] = onlyKind(lists[n], 'speaking'); });
       function show(pack, focus){
         owned.forEach(function(p){ btns[p].setAttribute('aria-selected', p === pack ? 'true' : 'false'); btns[p].tabIndex = p === pack ? 0 : -1; });
-        panel.textContent = ''; panel.setAttribute('aria-labelledby', 'lvtab-' + pack); tipHide(); panel.appendChild(levelPanel(sums[pack], acc, attempts, writing[pack], states));
+        panel.textContent = ''; panel.setAttribute('aria-labelledby', 'lvtab-' + pack); tipHide(); panel.appendChild(levelPanel(sums[pack], acc, attempts, writing[pack], states, speaking[pack]));
         try{ localStorage.setItem('jpx-level', pack); }catch(e){}
         if(focus) btns[pack].focus();
       }
@@ -617,16 +621,16 @@ function reviewPage(user){
       notes.forEach(function(n){ (by[n.paper_id] = by[n.paper_id] || []).push(n); });
       box.textContent = '';
       var groups = [];
-      packs.forEach(function(p, i){ ['uoe', 'writing'].forEach(function(k){ groups.push({p: p, w: k === 'writing', list: onlyKind(r[i + 1], k)}); }); });
+      packs.forEach(function(p, i){ ['uoe', 'writing', 'speaking'].forEach(function(k){ groups.push({p: p, k: k, w: k === 'writing', s: k === 'speaking', list: onlyKind(r[i + 1], k)}); }); });
       groups.forEach(function(G){
-        var p = G.p, W = G.w, list = G.list; if(!list.length) return;
-        var sec = el('section', 'rvlevel'); sec.id = W ? p + '-writing' : p; var h = el('h2', null, PACKS[p].level + (W ? ' Writing' : '')), hc = el('span', 'muted'); h.appendChild(hc); sec.appendChild(h);
+        var p = G.p, W = G.w, SP = G.s, list = G.list; if(!list.length) return;
+        var sec = el('section', 'rvlevel'); sec.id = W ? p + '-writing' : (SP ? p + '-speaking' : p); var h = el('h2', null, PACKS[p].level + (W ? ' Writing' : (SP ? ' Speaking' : ''))), hc = el('span', 'muted'); h.appendChild(hc); sec.appendChild(h);
         var ol = el('ol', 'rvrows'), c = 0, lvFlags = [];
         list.forEach(function(row, k){
           var ns = by[row.id] || [], fl = ns.filter(function(n){ return n.q !== 0 && n.status === 'flag'; }), whole = ns.filter(function(n){ return n.q === 0; })[0];
           var fx = ns.filter(function(n){ return n.q !== 0 && n.status === 'fixed'; });
           var isDone = !!(whole && whole.status === 'done'); total++; if(isDone){ checked++; c++; } flags += fl.length; fixed += fx.length; lvFlags = lvFlags.concat(fl);
-          var li = el('li'), a = el('a', null); a.href = W ? writingHref(row.id, true) : reviewHref(row.id);
+          var li = el('li'), a = el('a', null); a.href = W ? writingHref(row.id, true) : (SP ? speakingHref(row.id, true) : reviewHref(row.id));
           a.appendChild(el('span', 'n', String(k + 1))); a.appendChild(el('span', 't', row.title));
           var chips = el('span', 'chips');
           if(fl.length) chips.appendChild(el('span', 'chip flag', fl.length + ' to change'));
@@ -634,9 +638,9 @@ function reviewPage(user){
           chips.appendChild(el('span', 'chip ' + (isDone ? 'done' : 'todo'), isDone ? 'Checked' : (ns.length ? 'Started' : 'Not checked')));
           a.appendChild(chips); li.appendChild(a); ol.appendChild(li);
           var out = [];
-          fl.sort(function(x, y){ return x.q - y.q; }).forEach(function(n){ out.push('  ' + (W ? 'Question ' + n.q : (PARTNAME[n.part] || n.part) + ', question ' + n.q) + ': ' + (n.note || 'needs changing (no note)')); });
+          fl.sort(function(x, y){ return x.q - y.q; }).forEach(function(n){ out.push('  ' + (W ? 'Question ' + n.q : (SP ? 'Part ' + n.q : (PARTNAME[n.part] || n.part) + ', question ' + n.q)) + ': ' + (n.note || 'needs changing (no note)')); });
           if(whole && whole.note) out.push('  Whole paper: ' + whole.note);
-          if(out.length) lines.push(PACKS[p].level + (W ? ' writing paper ' : ' paper ') + (k + 1) + ' (' + row.id + '), ' + row.title + '\n' + out.join('\n'));
+          if(out.length) lines.push(PACKS[p].level + (W ? ' writing paper ' : (SP ? ' speaking test ' : ' paper ')) + (k + 1) + ' (' + row.id + '), ' + row.title + '\n' + out.join('\n'));
         });
         hc.textContent = ' ' + c + ' of ' + list.length + ' checked';
         if(lvFlags.length){
@@ -1207,6 +1211,409 @@ function writingSection(pack, list, states){
   return sec;
 }
 
+/* ---------- speaking: go through the test part by part, then compare with model answers ---------- */
+function speakingHref(id, review){ return '/app/speaking.html?id=' + encodeURIComponent(id) + (review ? '&review=1' : ''); }
+var SCRIT = {
+  b2: [['gv', 'Grammar and Vocabulary', 'Did I use a range of grammar and words, not only the simplest ones, with few mistakes?']],
+  c: [['gr', 'Grammatical Resource', 'Did I use a range of grammar, including longer sentences, with few mistakes?'], ['lr', 'Lexical Resource', 'Did I use precise words and natural phrases, and find a way round any word I didn\'t know?']]
+};
+var SCRIT_ALL = [['dm', 'Discourse Management', 'Did I give full answers with reasons and examples, linked clearly, without long pauses?'], ['pr', 'Pronunciation', 'Was I easy to understand, with natural stress and intonation?'], ['ic', 'Interactive Communication', 'Did I react to what was said, ask the other person things and keep the talk moving?']];
+function scrit(pack){ return (pack === 'b2' ? SCRIT.b2 : SCRIT.c).concat(SCRIT_ALL); }
+function cap(s){ s = String(s || '').trim(); return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+function stop(s){ s = String(s || '').trim(); return /[.?!]$/.test(s) ? s : s + '.'; }
+function qText(x){ return typeof x === 'string' ? x : (x.q + (x.follow && x.follow.length ? ' (' + x.follow.join(' ') + ')' : '')); }
+function sParts(pack){ return pack === 'c2' ? ['part1', 'part2', 'part3'] : ['part1', 'part2', 'part3', 'part4']; }
+var SPARTNAME = {
+  b2: {part1: 'Interview', part2: 'Long turn', part3: 'Collaborative task', part4: 'Discussion'},
+  c1: {part1: 'Interview', part2: 'Long turn', part3: 'Collaborative task', part4: 'Discussion'},
+  c2: {part1: 'Interview', part2: 'Collaborative task', part3: 'Long turn and discussion'}
+};
+/* Every screen of a test, in exam order. The examiner's lines are the site's own wording. */
+function sSteps(D, pack){
+  var S = [], c2 = pack === 'c2';
+  function add(o){ S.push(o); }
+  var p1 = D.part1 || {}, qs1 = [];
+  if(p1.sets) p1.sets.forEach(function(s){ s.questions.forEach(function(q){ qs1.push({set: s.name, q: q}); }); });
+  else (p1.questions || []).forEach(function(q){ qs1.push({q: q}); });
+  add({part: 'part1', ex: 'In this first part, I\'m going to ask you some questions about yourself.', hint: 'Answer each question in two or three sentences. Say a little more than yes or no, but don\'t give a speech.'});
+  qs1.forEach(function(x){ add({part: 'part1', ex: qText(x.q), big: true, set: x.set, secs: 30}); });
+  if(!c2){
+    (D.part2.tasks || []).forEach(function(t, i){
+      var extra = i === 2;
+      add({part: 'part2', label: 'Task ' + (i + 1), extra: extra,
+        ex: (pack === 'b2' ? 'Here are your photographs. They show ' + t.theme + '. I\'d like you to compare the photographs, and say ' : 'Here are your pictures. They show ' + t.theme + '. I\'d like you to compare two of the pictures, and say ') + stop(t.say) + ' You have about a minute.',
+        printed: t.questions, photos: t.photos, secs: 60});
+      add({part: 'part2', label: 'Task ' + (i + 1) + ', the other candidate', extra: extra, ex: cap(t.follow), big: true, secs: 30,
+        hint: 'In the exam this question goes to the other candidate. On your own, answer it in about 30 seconds.'});
+    });
+    var p3 = D.part3;
+    add({part: 'part3', ex: 'Now I\'d like you to talk about something together for about two minutes. ' + p3.lead + ' and a question for you to discuss. Talk to each other about ' + stop(p3.talk_about), sheet: p3, secs: 120});
+    add({part: 'part3', ex: 'Now you have about a minute to decide ' + stop(p3.decision), sheet: p3, secs: 60});
+    add({part: 'part4', ex: 'Now some questions on the same subject.', hint: 'Give a full answer to each one: your view, a reason and an example. With a partner, react to what they say too.'});
+    (D.part4.questions || []).forEach(function(q){ add({part: 'part4', ex: qText(q), big: true, secs: 60}); });
+  } else {
+    var P = D.part2, first = P.first_pictures || [], all = (P.pictures || []).map(function(p, i){ p.letter = String.fromCharCode(65 + i); return p; });
+    add({part: 'part2', ex: 'In this part you\'re going to do something together. Here are some pictures showing ' + P.theme + '. First, I\'d like you to look at pictures ' + first.join(' and ') + ' and talk together about ' + stop(P.first) + ' You have about a minute for this.',
+      photos: all.filter(function(p){ return first.indexOf(p.letter) >= 0; }), secs: 60});
+    add({part: 'part2', ex: 'Now look at all the pictures. I\'d like you to imagine that ' + stop(P.imagine) + ' Talk together about ' + stop(P.talk) + ' Then ' + stop(P.then) + ' You have about three minutes to talk about this.', photos: all, secs: 180});
+    (D.part3.cards || []).forEach(function(c, i){
+      var extra = i === 2;
+      add({part: 'part3', label: 'Card ' + (i + 1), extra: extra, ex: 'Now you\'re going to talk on your own for about two minutes. Here\'s a card with a question on it, and some ideas you can use if you like. You can start when you\'re ready.', card: c, secs: 120});
+      add({part: 'part3', label: 'Card ' + (i + 1) + ', the other candidate', extra: extra, ex: cap(c.partner[0]), more: c.partner.slice(1).map(cap).concat(c.both ? ['And for you both: ' + c.both] : []), big: true, secs: 60,
+        hint: 'In the exam the examiner asks the other candidate one of these, then both of you. On your own, answer one or two.'});
+    });
+    add({part: 'part3', ex: 'Now, to finish, some questions for you both on the same subject.', hint: 'Give a full answer to each one: your view, a reason and an example.'});
+    (D.part3.discussion || []).forEach(function(q){ add({part: 'part3', ex: qText(q), big: true, secs: 60}); });
+  }
+  sParts(pack).forEach(function(pk){ var last = -1; S.forEach(function(s, i){ if(s.part === pk) last = i; }); S.splice(last + 1, 0, {part: pk, end: true}); });
+  return S;
+}
+function sPhotos(list, urls, review){
+  var g = el('div', 'sphotos n' + list.length);
+  list.forEach(function(p){
+    var f = el('figure'), b = el('button', 'sphoto'); b.type = 'button';
+    var img = el('img'); img.alt = p.shows || 'Photo'; img.loading = 'lazy'; if(urls[p.src]) img.src = urls[p.src];
+    b.setAttribute('aria-label', 'Show this photo full size' + (p.letter ? ', picture ' + p.letter : ''));
+    b.appendChild(img); if(p.letter) b.appendChild(el('span', 'sletter', p.letter));
+    b.addEventListener('click', function(){ sZoom(img.src, img.alt); });
+    f.appendChild(b);
+    if(review) f.appendChild(el('figcaption', null, (p.slot || '') + ': ' + (p.shows || '')));
+    g.appendChild(f);
+  });
+  return g;
+}
+function sZoom(src, alt){
+  if(!src) return;
+  var d = el('dialog', 'szoom'), img = el('img'), x = el('button', 'btn small', 'Close'); x.type = 'button';
+  img.src = src; img.alt = alt || ''; d.appendChild(img); d.appendChild(x); document.body.appendChild(d);
+  function close(){ try{ d.close(); }catch(e){} d.remove(); }
+  x.addEventListener('click', close); d.addEventListener('click', function(e){ if(e.target === d) close(); }); d.addEventListener('cancel', function(e){ e.preventDefault(); close(); });
+  if(d.showModal) d.showModal(); else d.setAttribute('open', '');
+  x.focus();
+}
+function sSheet(p3){
+  var m = el('div', 'smap'); m.appendChild(el('p', 'smapq', p3.question));
+  var ul = el('ul'); (p3.prompts || []).forEach(function(x){ ul.appendChild(el('li', null, x)); }); m.appendChild(ul);
+  return m;
+}
+function sCard(c){
+  var m = el('div', 'scard'); m.appendChild(el('p', 'smapq', c.question));
+  var ul = el('ul'); (c.ideas || []).forEach(function(x){ ul.appendChild(el('li', null, x)); }); m.appendChild(ul);
+  return m;
+}
+function sDialogue(turns){
+  var box = el('div', 'sdia');
+  (turns || []).forEach(function(t){ var p = el('p'); p.appendChild(el('b', null, (t.who === 'A' ? 'Candidate A' : 'Candidate B') + ': ')); p.appendChild(document.createTextNode(t.says)); box.appendChild(p); });
+  return box;
+}
+function sWhy(list){ var box = el('div'); box.appendChild(el('h4', null, 'Why this works')); var ul = el('ul', 'wmist'); (list || []).forEach(function(x){ rich(ul.appendChild(el('li')), x); }); box.appendChild(ul); return box; }
+function sQA(list){
+  var box = el('div', 'sqa');
+  (list || []).forEach(function(x){ var d = el('div'); d.appendChild(el('p', 'sqaq', x.q)); d.appendChild(el('p', null, x.answer)); box.appendChild(d); });
+  return box;
+}
+/* Model answers for one part. */
+function sModels(D, pack, pk){
+  var M = D.models || {}, box = el('div', 'smodels');
+  function h(t){ box.appendChild(el('h4', null, t)); }
+  if(pk === 'part1'){ box.appendChild(sQA(M.part1)); }
+  else if(pk === 'part4' || (pack === 'c2' && pk === 'discussion')){ box.appendChild(sQA(M[pk])); }
+  else if(pack !== 'c2' && pk === 'part2'){
+    (M.part2 || []).forEach(function(m, i){
+      var t = D.part2.tasks[i] || {};
+      h('Task ' + (i + 1) + ': ' + (t.title || '') + (i === 2 ? ' (extra)' : ''));
+      box.appendChild(el('p', 'slabel', 'The long turn, about a minute'));
+      box.appendChild(el('div', 'wanswer')).appendChild(el('p', null, m.long));
+      box.appendChild(el('p', 'slabel', 'The other candidate: ' + cap(t.follow)));
+      box.appendChild(el('div', 'wanswer')).appendChild(el('p', null, m.follow));
+      box.appendChild(sWhy(m.why));
+    });
+  }
+  else if(pack !== 'c2' && pk === 'part3'){
+    var p3 = M.part3 || {};
+    box.appendChild(el('p', 'slabel', 'The two-minute discussion')); box.appendChild(sDialogue(p3.talk));
+    box.appendChild(el('p', 'slabel', 'The one-minute decision')); box.appendChild(sDialogue(p3.decide));
+    box.appendChild(sWhy(p3.why));
+  }
+  else if(pack === 'c2' && pk === 'part2'){
+    var c = M.part2 || {};
+    box.appendChild(el('p', 'slabel', 'The first minute, two pictures')); box.appendChild(sDialogue(c.first));
+    box.appendChild(el('p', 'slabel', 'The three-minute discussion')); box.appendChild(sDialogue(c.talk));
+    box.appendChild(sWhy(c.why));
+  }
+  else if(pack === 'c2' && pk === 'part3'){
+    (M.part3 || []).forEach(function(m, i){
+      var cd = (D.part3.cards || [])[i] || {};
+      h('Card ' + (i + 1) + ': ' + (cd.question || '') + (i === 2 ? ' (extra)' : ''));
+      box.appendChild(el('div', 'wanswer')).appendChild(el('p', null, m.long));
+      box.appendChild(sWhy(m.why));
+    });
+    h('The discussion'); box.appendChild(sQA(M.discussion));
+  }
+  return box;
+}
+function sBank(D, pk){
+  var ul = el('ul', 'sbank'); ((D.bank || {})[pk] || []).forEach(function(x){ ul.appendChild(el('li', null, x)); });
+  return ul;
+}
+function sSelf(pack, self, onChange){
+  var box = el('div', 'wself'), tot = el('p', 'wtotal'), C = scrit(pack);
+  self.marks = self.marks || {};
+  function total(){ var s = 0, n = 0; C.forEach(function(c){ if(self.marks[c[0]] != null){ s += self.marks[c[0]]; n++; } }); tot.textContent = n === C.length ? 'Your own estimate: ' + s + ' out of ' + (5 * C.length) : 'Give yourself a mark for each one to see your total.'; }
+  box.appendChild(el('p', 'muted', 'Listen to your recording if you made one, then be honest with yourself. 5 is a top-band answer at this level, 3 is a pass.'));
+  C.forEach(function(c){
+    var fs = el('fieldset'); fs.appendChild(el('legend', null, c[1])); fs.appendChild(el('p', 'smuted', c[2]));
+    if(onChange){
+      var row = el('div', 'wscore'); row.setAttribute('role', 'radiogroup'); row.setAttribute('aria-label', 'Your mark for ' + c[1]); row.appendChild(el('span', null, 'Your mark'));
+      [0, 1, 2, 3, 4, 5].forEach(function(v){
+        var b = el('button', 'btn small', String(v)); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', self.marks[c[0]] === v ? 'true' : 'false');
+        b.addEventListener('click', function(){ self.marks[c[0]] = v; Array.prototype.forEach.call(row.querySelectorAll('button'), function(x){ x.setAttribute('aria-checked', x === b ? 'true' : 'false'); }); total(); onChange(); });
+        row.appendChild(b);
+      });
+      fs.appendChild(row);
+    }
+    box.appendChild(fs);
+  });
+  if(onChange){ total(); box.appendChild(tot); }
+  return box;
+}
+function sBeep(){
+  try{
+    var A = window.AudioContext || window.webkitAudioContext; if(!A) return;
+    var a = sBeep.ctx = sBeep.ctx || new A(), o = a.createOscillator(), g = a.createGain();
+    o.frequency.value = 660; g.gain.setValueAtTime(0.0001, a.currentTime); g.gain.exponentialRampToValueAtTime(0.15, a.currentTime + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + 0.5);
+    o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + 0.55);
+  }catch(e){}
+}
+function sSay(text){
+  try{
+    var S = window.speechSynthesis; if(!S) return false;
+    S.cancel(); var u = new SpeechSynthesisUtterance(text), vs = S.getVoices();
+    var v = vs.filter(function(x){ return /en-GB/i.test(x.lang); })[0] || vs.filter(function(x){ return /^en/i.test(x.lang); })[0];
+    if(v) u.voice = v; u.lang = v ? v.lang : 'en-GB'; u.rate = 0.95; S.speak(u); return true;
+  }catch(e){ return false; }
+}
+
+function speakingPage(user){
+  var id = qs('id'), gate = $('sgate'), root = $('sp'), pack = packOf(id), pk = PACKS[pack] || {};
+  if(!user){ gate.textContent = 'Sign in to open this test. '; var a = el('a', null, 'Sign in'); a.href = '/app/'; gate.appendChild(a); return; }
+  var wantReview = qs('review') === '1';
+  Promise.all([DB.paper(id), wantReview ? DB.reviewer() : false]).then(function(r){
+    var D = r[0], srcs = [];
+    document.title = (wantReview && r[1] ? 'Review · ' : '') + (D.name || 'Speaking') + ' · ' + (pk.level || '') + ' · johnplusexams';
+    $('sname').textContent = (D.name || 'Speaking test') + ' · ' + (pk.name || '').split(' · ')[0];
+    $('stitle').textContent = String(D.title || '').split(':').pop().trim();
+    (pack === 'c2' ? (D.part2.pictures || []) : [].concat.apply([], (D.part2.tasks || []).map(function(t){ return t.photos || []; }))).forEach(function(p){ if(p.src) srcs.push(p.src); });
+    var urls = {};
+    var photos = Promise.all(srcs.map(function(s){ return DB.photo(s).then(function(u){ urls[s] = u; }).catch(function(){}); }));
+    if(r[1]) return Promise.all([DB.notes(id), DB.index(pack), photos]).then(function(x){ gate.remove(); speakingReview(id, D, x[0], onlyKind(x[1], 'speaking'), urls); });
+    return Promise.all([DB.drafts(id).catch(function(){ return []; }), photos]).then(function(x){ gate.remove(); speakingTest(id, D, x[0], urls); });
+  }).catch(function(e){
+    console.error(e);
+    gate.textContent = 'This test is part of a pack your account does not have yet. ';
+    var a = el('a', null, 'See the ' + (pk.level || 'C1') + ' pack'); a.href = (pk.page || '/pricing/') + '#pricing'; gate.appendChild(a);
+  });
+
+  function speakingTest(id, D, rows, urls){
+    var parts = sParts(pack), steps = sSteps(D, pack), st = {}, mode = LS.get('jpx-sp-mode', 'alone'), mic = null, recs = {}, at = -1, timer = null;
+    rows.forEach(function(x){ if(x.q > 0) st[x.q] = {finished_at: x.finished_at || null, self: x.self || {}}; });
+    var stage = el('div', 'sheet sstage'); root.appendChild(stage);
+    function partNo(p){ return parts.indexOf(p) + 1; }
+    function firstOf(p){ for(var i = 0; i < steps.length; i++) if(steps[i].part === p) return i; return 0; }
+    function cleanup(){ if(timer){ timer.stop(true); timer = null; } try{ window.speechSynthesis && window.speechSynthesis.cancel(); }catch(e){} }
+    function partBar(cur){
+      var bar = el('div', 'sparts'); bar.setAttribute('aria-label', 'Parts of the test');
+      parts.forEach(function(p){
+        var n = partNo(p), b = el('button', 'spart'); b.type = 'button';
+        b.appendChild(el('b', null, 'Part ' + n)); b.appendChild(el('span', null, SPARTNAME[pack][p]));
+        if(st[n] && st[n].finished_at) b.appendChild(el('span', 'chip done', 'Done'));
+        if(p === cur) b.setAttribute('aria-current', 'step');
+        b.addEventListener('click', function(){ go(firstOf(p)); });
+        bar.appendChild(b);
+      });
+      return bar;
+    }
+    function start(){
+      cleanup(); at = -1; stage.textContent = '';
+      stage.appendChild(partBar(null));
+      stage.appendChild(el('h2', null, 'Before you start'));
+      stage.appendChild(el('p', null, 'The test goes one screen at a time, as in the exam. Each screen has the examiner\'s words and a timer you can start when you\'re ready. After each part you see model answers, useful language and a check of how you did.'));
+      var ch = el('div', 'wchoose'); ch.setAttribute('role', 'radiogroup'); ch.setAttribute('aria-label', 'How you are doing the test');
+      [['alone', 'On my own', 'Answer every question yourself, including the ones for the other candidate.'], ['partner', 'With a partner', 'Take turns as candidate A and B, as in the exam.']].forEach(function(o){
+        var b = el('button', 'wopt'); b.type = 'button'; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', mode === o[0] ? 'true' : 'false');
+        b.appendChild(el('b', null, o[1])); b.appendChild(el('span', null, o[2]));
+        b.addEventListener('click', function(){ mode = o[0]; LS.set('jpx-sp-mode', mode); Array.prototype.forEach.call(ch.children, function(x){ x.setAttribute('aria-checked', x === b ? 'true' : 'false'); }); });
+        ch.appendChild(b);
+      });
+      stage.appendChild(ch);
+      var ml = el('label', 'wtick smic'), cb = el('input'); cb.type = 'checkbox'; cb.checked = !!mic;
+      ml.appendChild(cb); ml.appendChild(el('span', null, 'Record myself with the microphone. Recordings stay on this device and are gone when you close the page.'));
+      var mst = el('p', 'smuted'); mst.setAttribute('role', 'status');
+      cb.addEventListener('change', function(){
+        if(!cb.checked){ if(mic){ mic.getTracks().forEach(function(t){ t.stop(); }); mic = null; } mst.textContent = ''; return; }
+        if(!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder)){ cb.checked = false; mst.textContent = 'This browser can\'t record. You can still do the test.'; return; }
+        navigator.mediaDevices.getUserMedia({audio: true}).then(function(s){ mic = s; mst.textContent = 'The microphone is on. Each timer you start also records you.'; }).catch(function(){ cb.checked = false; mst.textContent = 'The microphone wasn\'t allowed. You can still do the test.'; });
+      });
+      stage.appendChild(ml); stage.appendChild(mst);
+      var go1 = el('button', 'btn main', 'Start Part 1'); go1.type = 'button'; go1.addEventListener('click', function(){ go(0); });
+      var acts = el('div', 'wacts'); acts.appendChild(go1); stage.appendChild(acts);
+    }
+    function clock(s, box){
+      /* A countdown that beeps at the end and never stops the student. Starting it also records, if the microphone is on. */
+      var row = el('div', 'sclock'), face = el('span', 'stime', fmtClock(s.secs)), b = el('button', 'btn', 'Start the timer'), left = s.secs, iv = null, rec = null, chunks = [], play = el('div', 'splay');
+      b.type = 'button'; face.setAttribute('role', 'timer'); face.setAttribute('aria-live', 'off');
+      function show(){ face.textContent = (left < 0 ? '+' : '') + fmtClock(left); face.classList.toggle('over', left < 0); }
+      function stopIt(silent){
+        if(iv){ clearInterval(iv); iv = null; }
+        if(rec && rec.state !== 'inactive'){ try{ rec.stop(); }catch(e){} }
+        if(!silent){ b.textContent = 'Start again'; }
+      }
+      function paintRec(url){ play.textContent = ''; if(!url) return; play.appendChild(el('span', 'smuted', 'Your recording')); var au = el('audio'); au.controls = true; au.src = url; play.appendChild(au); }
+      b.addEventListener('click', function(){
+        if(iv){ stopIt(); return; }
+        var idx = at;
+        left = s.secs; show(); b.textContent = 'Stop';
+        if(mic){ try{ chunks = []; rec = new MediaRecorder(mic); rec.ondataavailable = function(e){ if(e.data && e.data.size) chunks.push(e.data); }; rec.onstop = function(){ if(!chunks.length) return; if(recs[idx]) URL.revokeObjectURL(recs[idx]); recs[idx] = URL.createObjectURL(new Blob(chunks, {type: rec.mimeType || 'audio/webm'})); paintRec(recs[idx]); }; rec.start(); }catch(e){ rec = null; } }
+        iv = setInterval(function(){ left--; show(); if(left === 0){ sBeep(); face.setAttribute('aria-live', 'polite'); } if(left < -59) stopIt(); }, 1000);
+      });
+      row.appendChild(face); row.appendChild(b); box.appendChild(row); box.appendChild(play); paintRec(recs[at]);
+      return {stop: stopIt};
+    }
+    function go(i){
+      cleanup(); at = i; stage.textContent = '';
+      var s = steps[i], n = partNo(s.part);
+      if(s.end && !(st[n] && st[n].finished_at)) st[n] = {finished_at: new Date().toISOString(), self: (st[n] || {}).self || {}};
+      stage.appendChild(partBar(s.part));
+      if(s.end) return endOfPart(s.part, n);
+      var inPart = steps.filter(function(x){ return x.part === s.part && !x.end; }), k = inPart.indexOf(s) + 1;
+      var top = el('p', 'smuted sstep', 'Part ' + n + ' · ' + k + ' of ' + inPart.length + (s.set ? ' · ' + s.set : '') + (s.label ? ' · ' + s.label : ''));
+      stage.appendChild(top);
+      if(s.extra) stage.appendChild(el('p', 'snote', pack === 'c2' ? 'This card is the extra one used when there are three candidates. Use it for more practice.' : 'This task is the extra one used when there are three candidates. Use it for more practice.'));
+      var exb = el('div', 'sex' + (s.big ? ' big' : ''));
+      exb.appendChild(el('span', 'swho', 'Examiner'));
+      exb.appendChild(el('p', null, s.ex));
+      if(s.more) s.more.forEach(function(m){ exb.appendChild(el('p', 'smore', m)); });
+      var say = el('button', 'btn small', 'Hear the examiner'); say.type = 'button';
+      say.addEventListener('click', function(){ if(!sSay([s.ex].concat(s.more || []).join(' '))) say.textContent = 'Not available in this browser'; });
+      if(window.speechSynthesis) exb.appendChild(say);
+      stage.appendChild(exb);
+      if(s.printed && s.printed.length){ var pq = el('div', 'sprinted'); s.printed.forEach(function(q){ pq.appendChild(el('p', null, q)); }); stage.appendChild(pq); }
+      if(s.photos) stage.appendChild(sPhotos(s.photos, urls));
+      if(s.sheet) stage.appendChild(sSheet(s.sheet));
+      if(s.card) stage.appendChild(sCard(s.card));
+      var hint = s.hint || (mode === 'alone' && s.part === 'part3' && pack !== 'c2' ? 'On your own, give your view on each idea and say why, then compare with the model conversation.' : (mode === 'alone' && s.part === 'part2' && pack === 'c2' ? 'On your own, talk through the pictures as if you were sharing your ideas, then compare with the model conversation.' : ''));
+      if(hint) stage.appendChild(el('p', 'snote', hint));
+      if(s.secs) timer = clock(s, stage);
+      nav(i);
+    }
+    function nav(i){
+      var acts = el('div', 'wacts snav'), back = el('button', 'btn', i > 0 ? 'Back' : 'Start screen'), next = el('button', 'btn main', steps[i + 1] && steps[i + 1].end ? 'Finish Part ' + partNo(steps[i].part) : 'Next');
+      back.type = next.type = 'button';
+      back.addEventListener('click', function(){ if(i > 0) go(i - 1); else start(); });
+      next.addEventListener('click', function(){ go(i + 1); window.scrollTo(0, Math.max(0, root.offsetTop - 10)); });
+      acts.appendChild(back); acts.appendChild(next); stage.appendChild(acts);
+    }
+    function endOfPart(p, n){
+      var row = st[n] = st[n] || {finished_at: null, self: {}}, self = row.self = row.self || {};
+      if(!row.finished_at) row.finished_at = new Date().toISOString();
+      var sst = el('span', 'smuted'); sst.setAttribute('role', 'status');
+      var sv = saver(sst, function(){ return DB.saveDraft({paper_id: id, q: n, body: '', words: 0, finished_at: row.finished_at, self: self, meta: {mode: mode}}); });
+      sv.now();
+      stage.appendChild(el('h2', null, 'Part ' + n + ' done'));
+      var pk2 = pack === 'c2' && p === 'part3' ? ['part3', 'discussion'] : [p];
+      var models = el('div'); pk2.forEach(function(k){ models.appendChild(sModels(D, pack, k)); });
+      var bank = el('div'); bank.appendChild(el('p', 'muted', 'Phrases that work well in this part. Try a few of them next time.')); bank.appendChild(sBank(D, p));
+      var check = el('div'); check.appendChild(sSelf(pack, self, function(){ sv.soon(); })); check.appendChild(sst);
+      stage.appendChild(tabset(['Models', 'Language', 'Your check'], [models, bank, check], 'After Part ' + n));
+      var acts = el('div', 'wacts snav'), nx = parts[parts.indexOf(p) + 1];
+      var again = el('button', 'btn', 'Do Part ' + n + ' again'); again.type = 'button'; again.addEventListener('click', function(){ go(firstOf(p)); });
+      var next = el('button', 'btn main', nx ? 'Go on to Part ' + (n + 1) : 'Back to My papers'); next.type = 'button';
+      next.addEventListener('click', function(){ if(nx){ go(firstOf(nx)); window.scrollTo(0, Math.max(0, root.offsetTop - 10)); } else location.href = '/app/'; });
+      acts.appendChild(again); acts.appendChild(next); stage.appendChild(acts);
+    }
+    window.addEventListener('pagehide', cleanup);
+    start();
+  }
+
+  function speakingReview(id, D, notes, index, urls){
+    var by = {}, pos = index.map(function(p){ return p.id; }).indexOf(id), next = index[pos + 1], parts = sParts(pack), steps = sSteps(D, pack);
+    notes.forEach(function(n){ by[n.q] = n; });
+    var back = $('sback'); back.textContent = '← All papers'; back.href = '/app/review.html#' + pack + '-speaking';
+    var head = el('div', 'sheet rvhead-w'), cnt = el('span', 'muted');
+    head.appendChild(el('b', null, 'Review: ' + (PACKS[pack] || {}).level + ' speaking test ' + (pos + 1) + ' of ' + index.length + '. ')); head.appendChild(cnt);
+    head.appendChild(el('p', 'smuted', 'Tap a photo to see it full size. To mark a photo, say its name (for example 2a-1) in the note for that part.'));
+    root.appendChild(head);
+    function count(){ var n = Object.keys(by).filter(function(q){ return q !== '0' && by[q].status === 'flag'; }).length; cnt.textContent = n ? n + (n === 1 ? ' part' : ' parts') + ' to change' : 'Nothing marked yet'; }
+    parts.forEach(function(p, i){
+      var n = i + 1, sh = el('div', 'sheet wreview sreview');
+      sh.appendChild(el('h2', null, 'Part ' + n + ' · ' + SPARTNAME[pack][p]));
+      steps.forEach(function(s){
+        if(s.part !== p || s.end) return;
+        var b = el('div', 'srvstep');
+        if(s.label || s.set) b.appendChild(el('p', 'slabel', (s.set || s.label) + (s.extra ? ' (extra)' : '')));
+        b.appendChild(el('p', s.big ? 'sqaq' : null, s.ex));
+        if(s.more) s.more.forEach(function(m){ b.appendChild(el('p', 'smore', m)); });
+        if(s.printed) s.printed.forEach(function(q){ b.appendChild(el('p', 'smuted', 'Printed: ' + q)); });
+        if(s.photos) b.appendChild(sPhotos(s.photos, urls, true));
+        if(s.sheet && /two minutes/.test(s.ex)) b.appendChild(sSheet(s.sheet));
+        if(s.card) b.appendChild(sCard(s.card));
+        sh.appendChild(b);
+      });
+      sh.appendChild(el('h3', null, 'Model answers'));
+      (pack === 'c2' && p === 'part3' ? ['part3', 'discussion'] : [p]).forEach(function(k){ sh.appendChild(sModels(D, pack, k)); });
+      sh.appendChild(el('h3', null, 'Useful language')); sh.appendChild(sBank(D, p));
+      flagBox(sh, id, n, p, by, count, 'What should change in Part ' + n);
+      root.appendChild(sh);
+    });
+    var end = el('div', 'sheet rvend'), whole = by[0] || {}, done = whole.status === 'done';
+    end.appendChild(el('h2', null, 'The whole test'));
+    var ta = el('textarea'), stt = el('span', 'st'); stt.setAttribute('role', 'status'); ta.placeholder = 'Anything about the test as a whole? You can leave this empty.'; ta.setAttribute('aria-label', 'Note on the whole test'); ta.value = whole.note || '';
+    function saveWhole(){ return DB.setNote({paper_id: id, q: 0, part: '', status: done ? 'done' : 'open', note: ta.value.trim()}); }
+    var sv = saver(stt, saveWhole); ta.addEventListener('input', function(){ sv.soon(); });
+    var rowb = el('div', 'rv'), ok = el('button', 'btn main', next ? 'Checked. Next test' : 'Checked. Back to the list'), skip = el('a', 'btn', next ? 'Skip to the next test' : 'Back to the list');
+    ok.type = 'button'; skip.href = next ? speakingHref(next.id, true) : back.href;
+    ok.addEventListener('click', function(){ done = true; ok.disabled = true; stt.textContent = 'Saving...'; saveWhole().then(function(){ location.href = skip.href; }).catch(function(){ ok.disabled = false; stt.textContent = 'Not saved. Check your connection.'; }); });
+    end.appendChild(ta); rowb.appendChild(ok); rowb.appendChild(skip); rowb.appendChild(stt); end.appendChild(rowb);
+    if(done) end.appendChild(el('p', 'st', 'You have already marked this test as checked.'));
+    root.appendChild(end); count();
+  }
+}
+/* The Speaking section on My papers. */
+function speakingSection(pack, list, states){
+  var sec = el('section'); sec.setAttribute('aria-label', 'Speaking tests');
+  var by = {}, np = sParts(pack).length; states.forEach(function(d){ (by[d.paper_id] = by[d.paper_id] || {})[d.q] = d; });
+  var done = 0, cards = el('div', 'paperlist');
+  list.forEach(function(p, i){
+    var d = by[p.id] || {}, a = el('a', 'pcard'); a.href = speakingHref(p.id);
+    var fin = Object.keys(d).filter(function(q){ return d[q].finished_at; }).length;
+    var top = el('span', 'ptop'); top.appendChild(el('span', 'eyebrow', 'Speaking test ' + (i + 1)));
+    if(fin >= np){ done++; top.appendChild(el('span', 'chip done', 'Finished')); }
+    else if(fin) top.appendChild(el('span', 'chip some', fin + ' of ' + np + ' parts done'));
+    a.appendChild(top); a.appendChild(el('span', 't', p.title)); a.appendChild(el('span', 'topics', p.topics || '')); cards.appendChild(a);
+  });
+  var ph = el('div', 'sheet-head'); ph.style.borderColor = 'var(--ink)';
+  ph.appendChild(el('h2', null, 'Speaking')); ph.appendChild(el('span', 'lv', done + ' of ' + list.length + ' finished')); sec.appendChild(ph);
+  sec.appendChild(el('p', 'muted', 'Go through a full test with the examiner\'s questions, the photos and a timer for each part, alone or with a partner. After each part you compare with model answers and check yourself on the exam criteria.'));
+  sec.appendChild(cards);
+  if(list.some(function(p){ return p.pdf_student || p.pdf_teacher; })){
+    var det = el('details', 'wpdfs'); det.appendChild(el('summary', null, 'Print the speaking tests'));
+    var ul = el('ul', 'picklist');
+    list.forEach(function(p, i){
+      var li = el('li'), l = el('span', 'wpdfrow'); l.appendChild(el('span', 'n', String(i + 1))); l.appendChild(el('span', 't', p.title)); li.appendChild(l);
+      var btns = el('span', 'pdfbtns');
+      [['pdf_student', 'Candidate paper'], ['pdf_teacher', 'Examiner\'s script and models']].forEach(function(k){
+        if(!p[k[0]]) return;
+        var b = el('button', 'btn small', k[1]); b.type = 'button'; b.setAttribute('aria-label', k[1] + ' PDF for speaking test ' + (i + 1));
+        b.addEventListener('click', function(){ b.disabled = true; DB.pdf(p[k[0]]).then(function(u){ window.open(u, '_blank', 'noopener'); }).catch(function(){ alertMsg('That PDF could not be opened. Try again in a moment.'); }).then(function(){ b.disabled = false; }); });
+        btns.appendChild(b);
+      });
+      li.appendChild(btns); ul.appendChild(li);
+    });
+    det.appendChild(ul); sec.appendChild(det);
+  }
+  return sec;
+}
+
 /* ---------- boot ---------- */
 function boot(){
   showDemo();
@@ -1218,6 +1625,7 @@ function boot(){
     else if(PAGE === 'app-mistakes') mistakesPage(user);
     else if(PAGE === 'app-review') reviewPage(user);
     else if(PAGE === 'app-writing') writingPage(user);
+    else if(PAGE === 'app-speaking') speakingPage(user);
   });
 }
 if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
