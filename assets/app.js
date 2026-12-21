@@ -1324,15 +1324,34 @@ function sZoom(src, alt){
   if(d.showModal) d.showModal(); else d.setAttribute('open', '');
   x.focus();
 }
+/* Part 3 at B2 and C1, as printed in the exam: the question in a box in the middle, the five prompts around it,
+   each joined to the box by a line. The lines are drawn once the sheet is on screen and again when it resizes. */
 function sSheet(p3){
-  var m = el('div', 'smap'); m.appendChild(el('p', 'smapq', p3.question));
-  var ul = el('ul'); (p3.prompts || []).forEach(function(x){ ul.appendChild(el('li', null, x)); }); m.appendChild(ul);
+  var m = el('div', 'sspider'), q = el('div', 'ssq', p3.question), svg = svgEl('svg', {'class': 'sslines', 'aria-hidden': 'true', focusable: 'false'});
+  m.appendChild(svg); m.appendChild(q);
+  var ul = el('ul', 'ssps'); ul.setAttribute('aria-label', 'Prompts');
+  (p3.prompts || []).forEach(function(x, i){ ul.appendChild(el('li', 'ssp ssp' + (i + 1), x)); });
+  m.appendChild(ul);
+  function draw(){
+    var bb = m.getBoundingClientRect(); if(!bb.width) return;
+    svg.setAttribute('viewBox', '0 0 ' + bb.width + ' ' + bb.height); svg.setAttribute('width', bb.width); svg.setAttribute('height', bb.height); svg.textContent = '';
+    var qr = q.getBoundingClientRect(), cx = qr.left + qr.width / 2 - bb.left, cy = qr.top + qr.height / 2 - bb.top;
+    Array.prototype.forEach.call(ul.children, function(li){
+      var r = li.getBoundingClientRect();
+      svg.appendChild(svgEl('line', {x1: cx, y1: cy, x2: r.left + r.width / 2 - bb.left, y2: r.top + r.height / 2 - bb.top, stroke: '#000', 'stroke-width': 1.2}));
+    });
+  }
+  if(window.ResizeObserver) new ResizeObserver(draw).observe(m);
+  requestAnimationFrame(draw);
   return m;
 }
-function sCard(c){
-  var m = el('div', 'scard'); m.appendChild(el('p', 'smapq', c.question));
+/* Part 3 at C2: the prompt card, as printed. A grey tab with the card's name, then a ruled box with the question and the ideas. */
+function sCard(c, label){
+  var w = el('div', 'scardwrap');
+  if(label) w.appendChild(el('p', 'stab', label));
+  var m = el('div', 'scard'); m.appendChild(el('p', 'scardq', c.question));
   var ul = el('ul'); (c.ideas || []).forEach(function(x){ ul.appendChild(el('li', null, x)); }); m.appendChild(ul);
-  return m;
+  w.appendChild(m); return w;
 }
 function sDialogue(turns){
   var box = el('div', 'sdia');
@@ -1402,12 +1421,18 @@ function sPartBody(steps, p, urls, review){
     }
     ol = null;
     var b = el('div', 'sblock');
-    if(s.label) b.appendChild(el('h3', null, s.label + (s.extra ? ' (extra, for a group of three)' : '')));
+    if(s.label && !s.card) b.appendChild(el('h3', null, s.label + (s.extra ? ' (extra, for a group of three)' : '')));
+    else if(s.card) b.classList.add('scardstep');
     b.appendChild(el('p', 'sinstr', s.ex));
-    if(s.printed && s.printed.length){ var pq = el('div', 'sprinted'); s.printed.forEach(function(q){ pq.appendChild(el('p', null, q)); }); b.appendChild(pq); }
-    if(s.photos) b.appendChild(sPhotos(s.photos, urls, review));
-    if(s.sheet && /two minutes/.test(s.ex)) b.appendChild(sSheet(s.sheet));
-    if(s.card) b.appendChild(sCard(s.card));
+    /* what the candidate sees goes on a plain black and white sheet, like the exam booklet */
+    if(s.photos || (s.printed && s.printed.length)){
+      var bk = el('div', 'sbook');
+      if(s.printed && s.printed.length){ var pq = el('div', 'sprinted'); s.printed.forEach(function(q){ pq.appendChild(el('p', null, q)); }); bk.appendChild(pq); }
+      if(s.photos) bk.appendChild(sPhotos(s.photos, urls, review));
+      b.appendChild(bk);
+    }
+    if(s.sheet && /two minutes/.test(s.ex)){ var sk = el('div', 'sbook'); sk.appendChild(sSheet(s.sheet)); b.appendChild(sk); }
+    if(s.card) b.appendChild(sCard(s.card, s.label + (s.extra ? ' (extra, for a group of three)' : '')));
     box.appendChild(b);
   });
   return box;

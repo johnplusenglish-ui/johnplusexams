@@ -520,10 +520,32 @@ body{overflow-x:clip}
 .szoom::backdrop{background:rgba(11,13,18,.85)}
 .szoom img{display:block;max-width:100%;max-height:86vh;border-radius:4px}
 .szoom .btn{margin:10px auto 0;display:block;background:#fff}
-.smap,.scard{border:1px solid var(--ink);border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:12px;max-width:var(--read)}
-.smapq{font:700 1.1rem/1.35 var(--head);text-align:center;background:var(--sun-tint);border-radius:8px;padding:12px}
-.smap ul,.scard ul{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
-.smap li,.scard li{border:1px solid var(--line);border-radius:6px;padding:8px 10px;text-align:center}
+/* Candidate material, printed like the exam booklet: black on white, a plain sans, thin black rules, no colour */
+.sbook{--bk:"Helvetica Neue",Helvetica,Arial,sans-serif;background:#fff;color:#000;border:1px solid #000;padding:clamp(14px,3vw,24px);display:flex;flex-direction:column;gap:16px;max-width:760px;font-family:var(--bk)}
+.sprinted{display:flex;flex-direction:column;gap:4px}
+.sprinted p{margin:0;font:700 clamp(1rem,2.6vw,1.12rem)/1.4 var(--bk);text-align:center}
+.sbook .sphotos{gap:12px}
+.sbook .sphoto{border:1px solid #000;border-radius:0;background:#eee}
+.sbook .sletter{left:0;top:0;border-radius:0;border-right:1px solid #000;border-bottom:1px solid #000;font:700 1rem/1 var(--bk);padding:6px 9px}
+.sbook figcaption{font-family:var(--text)}
+/* B2 and C1 Part 3: the spider diagram */
+.sspider{position:relative;display:grid;grid-template-columns:1fr minmax(150px,1.25fr) 1fr;grid-template-rows:auto auto auto;gap:34px 18px;padding:8px 0;align-items:center}
+.sslines{position:absolute;inset:0;pointer-events:none;overflow:visible}
+.ssq{grid-area:2/2;position:relative;z-index:1;background:#fff;border:1.5px solid #000;padding:16px 14px;text-align:center;font:700 clamp(.95rem,2.4vw,1.08rem)/1.4 var(--bk)}
+.ssps{display:contents;list-style:none;margin:0;padding:0}
+.ssp{position:relative;z-index:1;justify-self:center;background:#fff;padding:4px 6px;text-align:center;font:400 clamp(.85rem,2.3vw,1rem)/1.35 var(--bk);max-width:100%}
+.ssp1{grid-area:1/1}.ssp2{grid-area:1/3}.ssp3{grid-area:2/1}.ssp4{grid-area:2/3}.ssp5{grid-area:3/2}
+.ssp6{grid-area:3/1}.ssp7{grid-area:3/3}
+@media (max-width:520px){.sspider{grid-template-columns:1fr 1.3fr 1fr;gap:26px 6px}.ssq{padding:12px 8px}.ssp{padding:3px 2px}}
+/* C2 Part 3: the prompt card */
+.sblock.scardstep{padding-top:14px;border-top:1px solid var(--rule)}
+.sblock.scardstep:first-child{border-top:0;padding-top:0}
+.scardwrap{display:flex;flex-direction:column;align-items:flex-start;gap:12px;max-width:620px;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;color:#000}
+.stab{margin:0;background:#D9D9D9;border:1px solid #000;padding:7px 14px;font:700 1.05rem/1.2 "Helvetica Neue",Helvetica,Arial,sans-serif}
+.scard{width:100%;background:#fff;border:1.5px solid #000;padding:14px 18px 16px;display:flex;flex-direction:column;gap:10px}
+.scardq{margin:0;font:700 1.08rem/1.4 "Helvetica Neue",Helvetica,Arial,sans-serif}
+.scard ul{margin:0;padding-left:1.4em;list-style:disc;display:flex;flex-direction:column;gap:6px}
+.scard li{font:700 1rem/1.35 "Helvetica Neue",Helvetica,Arial,sans-serif;padding-left:.3em}
 .sclock{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .stime{font:700 1.8rem/1 var(--head);font-variant-numeric:tabular-nums;min-width:4.2ch}
 .stime.over{color:var(--coral-text)}
