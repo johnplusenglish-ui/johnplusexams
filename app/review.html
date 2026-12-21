@@ -20,17 +20,17 @@
 @font-face{font-family:'Outfit';font-style:normal;font-weight:100 900;font-display:swap;src:url(/assets/fonts/outfit-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF}
 @font-face{font-family:'Outfit';font-style:normal;font-weight:100 900;font-display:swap;src:url(/assets/fonts/outfit-latin.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
 </style>
-<link rel="stylesheet" href="/assets/site.css?v=feab4cc1">
+<link rel="stylesheet" href="/assets/site.css?v=86b01aad">
 <meta name="robots" content="noindex"></head>
 <body data-page="app-review">
 <a class="sr" href="#main">Skip to the content</a>
 <header class="top"><div class="wrap">
   <a class="logo" href="/" aria-label="johnplusexams home"><svg class="logo-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"></path><path d="M15 3v4h4"></path><path d="M9 14l2 2 4-4"></path></svg><span class="logo-text">john<span>plus</span>exams</span></a>
-  <nav class="nav" aria-label="Main">
-    <a href="/#levels">Exams</a>
-    <a class="hide-sm" href="/sample/c1-use-of-english.html">Free paper</a>
-    <a class="hide-sm" href="/pricing/">Pricing</a>
-    <a class="btn small" href="/app/" data-account>Sign in</a>
+<nav class="nav app-nav" aria-label="Main">
+    <a href="/app/"><span class="hide-xs">My </span>papers</a>
+    <a href="/app/mistakes.html"><span class="hide-xs">My </span>Mistakes<span class="ncount" data-mcount></span></a>
+    <a href="/app/review.html" aria-current="page" data-reviewer hidden>Review</a>
+    <button class="btn small" type="button" data-signout hidden>Sign out</button>
   </nav>
 </div></header>
 <main id="main" class="wrap">
@@ -66,6 +66,6 @@
 </div></footer>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.min.js"></script>
 <script src="/assets/config.js"></script>
-<script src="/assets/app.js?v=34aa9f8d"></script>
+<script src="/assets/app.js?v=4ca037bd"></script>
 </body>
 </html>

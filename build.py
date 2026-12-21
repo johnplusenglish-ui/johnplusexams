@@ -43,15 +43,24 @@ HEAD = """<!doctype html>
 <a class="sr" href="#main">Skip to the content</a>
 <header class="top"><div class="wrap">
   <a class="logo" href="/" aria-label="johnplusexams home"><svg class="logo-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"></path><path d="M15 3v4h4"></path><path d="M9 14l2 2 4-4"></path></svg><span class="logo-text">john<span>plus</span>exams</span></a>
-  <nav class="nav" aria-label="Main">
+{nav}
+</div></header>
+<main id="main" class="wrap">
+"""
+
+# Visitors see the shop; signed-in pages (app: true) see the app's own links instead.
+NAV_PUBLIC = """<nav class="nav" aria-label="Main">
     <a href="/#levels"{c1}>Exams</a>
     <a class="hide-sm" href="/sample/c1-use-of-english.html">Free paper</a>
     <a class="hide-sm" href="/pricing/"{pricing}>Pricing</a>
     <a class="btn small" href="/app/" data-account>Sign in</a>
-  </nav>
-</div></header>
-<main id="main" class="wrap">
-"""
+  </nav>"""
+NAV_APP = """<nav class="nav app-nav" aria-label="Main">
+    <a href="/app/"{home}><span class="hide-xs">My </span>papers</a>
+    <a href="/app/mistakes.html"{mistakes}><span class="hide-xs">My </span>Mistakes<span class="ncount" data-mcount></span></a>
+    <a href="/app/review.html"{review} data-reviewer hidden>Review</a>
+    <button class="btn small" type="button" data-signout hidden>Sign out</button>
+  </nav>"""
 
 FOOT = """</main>
 <footer class="site-foot"><div class="wrap">
@@ -88,9 +97,14 @@ def build():
         else:
             scripts = '<script src="/assets/nav.js" defer></script>\n'
         nav = meta.get("nav", "")
-        html = HEAD.format(title=meta["title"], description=meta["description"].replace('"', "&quot;"), url=url, site=SITE,
-                           fonts=FONTS, extra_head=meta.get("head", ""), body_attr=' data-page="%s"' % meta.get("page", nav or "page"),
-                           c1=' aria-current="page"' if nav == "c1" else "", pricing=' aria-current="page"' if nav == "pricing" else "")
+        pg = meta.get("page", "")
+        cur = ' aria-current="page"'
+        if app:
+            navhtml = NAV_APP.format(home=cur if pg in ("app-home", "app-writing", "app-speaking") else "", mistakes=cur if pg == "app-mistakes" else "", review=cur if pg == "app-review" else "")
+        else:
+            navhtml = NAV_PUBLIC.format(c1=cur if nav == "c1" else "", pricing=cur if nav == "pricing" else "")
+        html = HEAD.format(nav=navhtml, title=meta["title"], description=meta["description"].replace('"', "&quot;"), url=url, site=SITE,
+                           fonts=FONTS, extra_head=meta.get("head", ""), body_attr=' data-page="%s"' % meta.get("page", nav or "page"))
         html += body.strip() + "\n" + FOOT.format(scripts=scripts)
         for bad in ("—", "–"):
             assert bad not in html, "dash in %s" % f
