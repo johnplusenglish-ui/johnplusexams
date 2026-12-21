@@ -1576,6 +1576,17 @@ function appNav(user){
 
 /* ---------- boot ---------- */
 function boot(){
+  /* On the real site, no connection to the account means a script did not load: say so, never fall back to the demo. */
+  if(!LOCAL && !LIVE){
+    var mn = document.querySelector('main'), bx = el('div', 'sheet loadfail'), rb = el('button', 'btn main', 'Refresh the page'); rb.type = 'button';
+    rb.addEventListener('click', function(){ location.reload(); });
+    bx.style.cssText = 'max-width:520px;margin:40px auto;background:#fff;border-radius:6px;padding:28px;display:flex;flex-direction:column;gap:14px;align-items:flex-start;font-family:Inter,system-ui,sans-serif;color:#0B0D12';
+    rb.style.cssText = 'min-height:44px;padding:10px 18px;border-radius:8px;border:1px solid #0B0D12;background:#0B0D12;color:#fff;font:600 .95rem/1.2 Inter,system-ui,sans-serif;cursor:pointer';
+    bx.setAttribute('role', 'alert'); var fh = el('h1', null, 'This page did not load properly'); fh.style.cssText = 'font-size:1.4rem;margin:0'; bx.appendChild(fh);
+    bx.appendChild(el('p', null, 'Part of the page could not be fetched, usually because of a weak connection. Nothing is lost. Refresh and it should open.'));
+    bx.appendChild(rb); if(mn){ mn.textContent = ''; mn.appendChild(bx); }
+    return;
+  }
   showDemo();
   if(LIVE){ sb.auth.onAuthStateChange(function(ev){ if(ev === 'SIGNED_IN' && PAGE === 'app-home' && $('signin') && !$('signin').hidden) location.reload(); }); }
   DB.user().then(function(user){
