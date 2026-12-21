@@ -692,7 +692,7 @@ function reviewPage(user){
           chips.appendChild(el('span', 'chip ' + (isDone ? 'done' : 'todo'), isDone ? 'Checked' : (ns.length ? 'Started' : 'Not checked')));
           a.appendChild(chips); li.appendChild(a); ol.appendChild(li);
           var out = [];
-          fl.sort(function(x, y){ return x.q - y.q; }).forEach(function(n){ out.push('  ' + (W ? 'Question ' + n.q : (SP ? 'Part ' + n.q : (PARTNAME[n.part] || n.part) + ', question ' + n.q)) + ': ' + (n.note || 'needs changing (no note)')); });
+          fl.sort(function(x, y){ return x.q - y.q; }).forEach(function(n){ out.push('  ' + (W ? 'Question ' + n.q : (SP ? (n.q >= 100 ? 'Photo ' + String(n.part).replace(/^photo /, '') : 'Part ' + n.q) : (PARTNAME[n.part] || n.part) + ', question ' + n.q)) + ': ' + (n.note || 'needs changing (no note)')); });
           if(whole && whole.note) out.push('  Whole paper: ' + whole.note);
           if(out.length) lines.push(PACKS[p].level + (W ? ' writing paper ' : (SP ? ' speaking test ' : ' paper ')) + (k + 1) + ' (' + row.id + '), ' + row.title + '\n' + out.join('\n'));
         });
@@ -1211,13 +1211,14 @@ function writingPage(user){
   }
 }
 /* A "Needs changing" note on one question or task, kept in review_notes (the same three states as the Use of English review). */
-function flagBox(host, id, q, part, by, count, label){
-  var n = by[q], w = el('div', 'rv'), b = el('button', 'btn', 'Needs changing'), d = el('button', 'btn', 'Dealt with'), ta = el('textarea'), st = el('span', 'st'), tag = el('span', 'rvdone', 'Dealt with'), was = el('p', 'rvwas');
-  b.type = d.type = 'button'; st.setAttribute('role', 'status'); ta.placeholder = 'What should change? You can leave this empty.'; ta.setAttribute('aria-label', label);
+function flagBox(host, id, q, part, by, count, label, words){
+  words = words || {};
+  var n = by[q], w = el('div', 'rv'), b = el('button', 'btn', words.mark || 'Needs changing'), d = el('button', 'btn', 'Dealt with'), ta = el('textarea'), st = el('span', 'st'), tag = el('span', 'rvdone', 'Dealt with'), was = el('p', 'rvwas');
+  b.type = d.type = 'button'; st.setAttribute('role', 'status'); ta.placeholder = words.hint || 'What should change? You can leave this empty.'; ta.setAttribute('aria-label', label);
   var state = n && (n.status === 'flag' || n.status === 'fixed') ? n.status : ''; ta.value = n ? (n.note || '') : '';
   var sv = saver(st, function(){ return state ? DB.setNote({paper_id: id, q: q, part: part, status: state, note: ta.value.trim()}) : DB.delNote(id, q); });
   function paint(){
-    b.setAttribute('aria-pressed', state === 'flag' ? 'true' : 'false'); b.textContent = state === 'fixed' ? 'Mark it again' : 'Needs changing';
+    b.setAttribute('aria-pressed', state === 'flag' ? 'true' : 'false'); b.textContent = state === 'fixed' ? 'Mark it again' : (words.mark || 'Needs changing');
     d.hidden = state !== 'flag'; ta.hidden = state !== 'flag'; tag.hidden = state !== 'fixed';
     was.hidden = !(state === 'fixed' && ta.value.trim()); was.textContent = 'Your note: ' + ta.value.trim();
     host.classList.toggle('flag', state === 'flag'); host.classList.toggle('fixed', state === 'fixed');
@@ -1301,6 +1302,12 @@ function sSteps(D, pack){
   sParts(pack).forEach(function(pk){ var last = -1; S.forEach(function(s, i){ if(s.part === pk) last = i; }); S.splice(last + 1, 0, {part: pk, end: true}); });
   return S;
 }
+/* A photo's review note goes in review_notes with q from its name: 2a-1 is 111, 2c-3 is 133, pic-A is 201. */
+function photoQ(slot){
+  var m = /^2([a-z])-(\d)$/.exec(slot || ''); if(m) return 100 + (m[1].charCodeAt(0) - 96) * 10 + Number(m[2]);
+  m = /^pic-([A-Z])$/.exec(slot || ''); if(m) return 200 + m[1].charCodeAt(0) - 64;
+  return 0;
+}
 function sPhotos(list, urls, review){
   var g = el('div', 'sphotos n' + list.length);
   list.forEach(function(p){
@@ -1311,6 +1318,12 @@ function sPhotos(list, urls, review){
     b.addEventListener('click', function(){ sZoom(img.src, img.alt); });
     f.appendChild(b);
     if(review) f.appendChild(el('figcaption', null, (p.slot || '') + ': ' + (p.shows || '')));
+    /* in review, each photo gets its own flag; at C2 the same picture shows twice, so only its first copy has one */
+    var pq = photoQ(p.slot);
+    if(review && review.id && pq && !review.seen[pq]){
+      review.seen[pq] = true; f.classList.add('sflag');
+      flagBox(f, review.id, pq, 'photo ' + p.slot, review.by, review.count, 'What is wrong with photo ' + p.slot, {mark: 'Flag this photo', hint: 'What is wrong with it? For example: two people in a photo meant for one, an odd hand, the wrong setting.'});
+    }
     g.appendChild(f);
   });
   return g;
@@ -1332,13 +1345,23 @@ function sSheet(p3){
   var ul = el('ul', 'ssps'); ul.setAttribute('aria-label', 'Prompts');
   (p3.prompts || []).forEach(function(x, i){ ul.appendChild(el('li', 'ssp ssp' + (i + 1), x)); });
   m.appendChild(ul);
+  /* where the line from (cx, cy) towards (tx, ty) leaves the rectangle r, pushed out by pad */
+  function edge(r, cx, cy, tx, ty, pad){
+    var dx = tx - cx, dy = ty - cy, hw = r.width / 2 + pad, hh = r.height / 2 + pad;
+    var k = Math.min(dx ? hw / Math.abs(dx) : Infinity, dy ? hh / Math.abs(dy) : Infinity);
+    return [cx + dx * k, cy + dy * k];
+  }
   function draw(){
     var bb = m.getBoundingClientRect(); if(!bb.width) return;
     svg.setAttribute('viewBox', '0 0 ' + bb.width + ' ' + bb.height); svg.setAttribute('width', bb.width); svg.setAttribute('height', bb.height); svg.textContent = '';
     var qr = q.getBoundingClientRect(), cx = qr.left + qr.width / 2 - bb.left, cy = qr.top + qr.height / 2 - bb.top;
     Array.prototype.forEach.call(ul.children, function(li){
-      var r = li.getBoundingClientRect();
-      svg.appendChild(svgEl('line', {x1: cx, y1: cy, x2: r.left + r.width / 2 - bb.left, y2: r.top + r.height / 2 - bb.top, stroke: '#000', 'stroke-width': 1.2}));
+      var r = li.getBoundingClientRect(), tx = r.left + r.width / 2 - bb.left, ty = r.top + r.height / 2 - bb.top;
+      /* aim at the point of the box nearest the prompt, so side prompts get a diagonal and the middle one a straight line */
+      var ax = Math.max(cx - qr.width * .32, Math.min(cx + qr.width * .32, tx));
+      var from = edge(qr, ax, cy, tx, ty, 0), to = edge(r, tx, ty, ax, cy, 5);
+      from[0] = ax + (from[0] - ax); 
+      svg.appendChild(svgEl('line', {x1: from[0], y1: from[1], x2: to[0], y2: to[1], stroke: '#000', 'stroke-width': 1.3, 'stroke-linecap': 'round'}));
     });
   }
   if(window.ResizeObserver) new ResizeObserver(draw).observe(m);
@@ -1491,13 +1514,18 @@ function speakingPage(user){
     var back = $('sback'); back.textContent = '← All papers'; back.href = '/app/review.html#' + pack + '-speaking';
     var head = el('div', 'sheet rvhead-w'), cnt = el('span', 'muted');
     head.appendChild(el('b', null, 'Review: ' + (PACKS[pack] || {}).level + ' speaking test ' + (pos + 1) + ' of ' + index.length + '. ')); head.appendChild(cnt);
-    head.appendChild(el('p', 'smuted', 'Tap a photo to see it full size. To mark a photo, say its name (for example 2a-1) in the note for that part.'));
+    head.appendChild(el('p', 'smuted', 'Tap a photo to see it full size. If a photo is off, press Flag this photo under it and say what is wrong. Use the box at the end of each part for anything else.'));
     root.appendChild(head);
-    function count(){ var n = Object.keys(by).filter(function(q){ return q !== '0' && by[q].status === 'flag'; }).length; cnt.textContent = n ? n + (n === 1 ? ' part' : ' parts') + ' to change' : 'Nothing marked yet'; }
+    function count(){
+      var fl = Object.keys(by).filter(function(q){ return q !== '0' && by[q].status === 'flag'; }), ph = fl.filter(function(q){ return Number(q) >= 100; }).length, pt = fl.length - ph, bits = [];
+      if(pt) bits.push(pt + (pt === 1 ? ' part' : ' parts')); if(ph) bits.push(ph + (ph === 1 ? ' photo' : ' photos'));
+      cnt.textContent = bits.length ? bits.join(' and ') + ' to change' : 'Nothing marked yet';
+    }
+    var rv = {id: id, by: by, count: count, seen: {}};
     parts.forEach(function(p, i){
       var n = i + 1, sh = el('div', 'sheet wreview sreview');
       sh.appendChild(el('h2', null, 'Part ' + n + ' · ' + SPARTNAME[pack][p]));
-      sh.appendChild(sPartBody(steps, p, urls, true));
+      sh.appendChild(sPartBody(steps, p, urls, rv));
       sh.appendChild(el('h3', null, 'Model answers'));
       (pack === 'c2' && p === 'part3' ? ['part3', 'discussion'] : [p]).forEach(function(k){ sh.appendChild(sModels(D, pack, k)); });
       sh.appendChild(el('h3', null, 'Useful language')); sh.appendChild(sBank(D, p));
