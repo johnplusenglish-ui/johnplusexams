@@ -36,7 +36,7 @@ function Clock(minutes, key){
 function Frame(o){
   var app = el('div', 'xapp'), bar = el('header', 'xbar'), stage = el('main', 'xstage'), foot = el('div', 'xfoot'), nav = el('nav', 'xnav'), now = null, tabs = {};
   stage.id = 'xmain'; nav.setAttribute('aria-label', 'Parts and questions'); if(o.parts.length > 5) nav.classList.add('many');
-  var bl = o.backLabel || 'My papers', back = el('a', 'xback'); back.href = o.back; back.setAttribute('aria-label', 'Back to ' + bl); back.appendChild(el('span', 'xarrow', '\u2190')); back.appendChild(el('span', 'xbt', bl));
+  var bl = o.backLabel || 'My papers', back = el('a', 'xback'); back.href = o.back; back.setAttribute('aria-label', 'Back to ' + bl); back.innerHTML = '<svg class="xarrow" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M9.5 3 2.5 10l7 7M3 10h15" fill="none" stroke="currentColor" stroke-width="2.75"/></svg>'; back.appendChild(el('span', 'xbt', bl));
   var nm = el('div', 'xname'); nm.appendChild(el('b', null, o.name)); nm.appendChild(el('span', null, o.level));
   o.parts.forEach(function(p){
     var g = el('div', 'xp'), b = btn('xtab'); b.appendChild(el('span', 'xtl', 'Part ' + p.label));
@@ -49,6 +49,7 @@ function Frame(o){
   function open(k){
     now = k;
     o.parts.forEach(function(p){ var on = p.key === k, t = tabs[p.key], ch = t.g.querySelector('.xchips'); t.g.classList.toggle('on', on); if(on) t.b.setAttribute('aria-current', 'step'); else t.b.removeAttribute('aria-current'); if(ch) ch.remove(); });
+    if(o.moved) o.moved(k, back); /* opened from By part: keep the address and the way back on the part in view */
     stage.className = 'xstage'; o.show(k, stage, foot);
   }
   function count(k, done, res){
@@ -89,8 +90,8 @@ function Foot(F, o){
     acts.textContent = ''; var old = F.stage.querySelector('.xres'); if(old){ if(old === first) first = old.nextSibling; old.remove(); }
     var r = el('div', 'xres'), s = el('p'); s.setAttribute('role', 'status'); s.appendChild(document.createTextNode('You scored ')); s.appendChild(el('b', null, String(res.score))); s.appendChild(document.createTextNode(' out of ' + res.max)); r.appendChild(s);
     var ag = btn('xbtn', 'Try again'); ag.addEventListener('click', o.again); r.appendChild(ag); var wh = F.whole && F.whole(); if(wh) r.appendChild(el('p', 'xwhole', wh)); host.insertBefore(r, first || null);
-    var nx = F.after(key), n = nx ? btn('xbtn main', 'Next: Part ' + nx.label) : el('a', 'xbtn main', F.finish ? F.finish.label : 'Finish');
-    if(nx) n.addEventListener('click', function(){ F.open(nx.key); }); else n.href = F.finish ? F.finish.href : F.back;
+    var fin = typeof F.finish === 'function' ? F.finish() : F.finish, nx = typeof F.finish === 'function' ? null : F.after(key), n = nx ? btn('xbtn main', 'Next: Part ' + nx.label) : el('a', 'xbtn main', fin ? fin.label : 'Finish');
+    if(nx) n.addEventListener('click', function(){ F.open(nx.key); }); else n.href = fin ? fin.href : F.back;
     acts.appendChild(n);
   }
   return {sync: sync, before: before, done: done};
@@ -330,13 +331,13 @@ function uoe(o, F0){
 function full(o){
   var t = window.__PAPER__.tests[0], D = o.reading ? o.reading.data : {}, KEY = 'jpx-full-at-' + o.id, run = {}, U, G;
   var ps = ['part1', 'part2', 'part3', 'part4'].filter(function(k){ return t[k]; }).map(function(k){ return {key: k, label: k.slice(4), total: t[k].items.length}; })
-    .concat((o.reading ? o.reading.parts : []).map(function(k){ return {key: k, label: k.slice(4), total: D[k].items.length}; })).filter(function(p){ return !o.only || p.key === o.only; }); /* only: one part, from By part */
-  var F = Frame({back: o.back, finish: o.finish, name: o.name, level: o.level, parts: ps, minutes: o.minutes, timeKey: 'jpx-time-' + o.id, show: function(k, stage, foot){ if(!o.only) try{ localStorage.setItem(KEY, k); }catch(e){} U.park(); run[k](k, stage, foot); }});
-  if(!o.only) F.whole = function(){ var b = o.best(), s = 0, m = 0; if(!ps.every(function(p){ return b[p.key]; })) return ''; ps.forEach(function(p){ s += b[p.key].score; m += b[p.key].max; }); return 'Whole paper: ' + s + ' out of ' + m + ', counting your best score for each part.'; };
+    .concat((o.reading ? o.reading.parts : []).map(function(k){ return {key: k, label: k.slice(4), total: D[k].items.length}; }));
+  var F = Frame({back: o.back, finish: o.finish, moved: o.moved, name: o.name, level: o.level, parts: ps, minutes: o.minutes, timeKey: 'jpx-time-' + o.id, show: function(k, stage, foot){ if(!o.moved) try{ localStorage.setItem(KEY, k); }catch(e){} U.park(); run[k](k, stage, foot); }});
+  if(!o.moved) F.whole = function(){ var b = o.best(), s = 0, m = 0; if(!ps.every(function(p){ return b[p.key]; })) return ''; ps.forEach(function(p){ s += b[p.key].score; m += b[p.key].max; }); return 'Whole paper: ' + s + ' out of ' + m + ', counting your best score for each part.'; };
   U = uoe({id: o.id}, F); G = o.reading ? reading(o.reading, F) : {keys: [], show: null};
   U.keys.forEach(function(k){ run[k] = U.show; }); G.keys.forEach(function(k){ run[k] = G.show; });
   var at = null; try{ at = localStorage.getItem(KEY); }catch(e){}
-  F.open(run[o.part] ? o.part : run[at] && !o.only ? at : ps[0].key);
+  F.open(run[o.part] ? o.part : run[at] && !o.moved ? at : ps[0].key);
 }
 window.Exam = {reading: reading, uoe: uoe, full: full, Frame: Frame, Panes: Panes, into: into};
 })();

@@ -566,8 +566,12 @@ function partTitle(pack, k){ var n = k.slice(1); return k[0] === 'w' ? (n === '1
 function byPart(ix, id){
   if(qs('by') !== 'part') return null;
   var kind = kindOf(id), pt = qs('part') || '', k = (kind === 'writing' ? 'w' : kind === 'speaking' ? 's' : 'u') + pt.replace(/\D/g, ''), pack = packOf(id), l = partList(ix || [], pack, k), i = l.map(function(p){ return numOf(p.id); }).indexOf(numOf(id)), nx = l[i + 1];
-  return {k: k, name: 'Part ' + k.slice(1), level: PACKS[pack].level + (k[0] === 'w' ? ' Writing' : k[0] === 's' ? ' Speaking' : '') + ', paper ' + numOf(id),
+  return {k: k, name: 'Paper ' + numOf(id), level: (PACKS[pack].name || '').split(' \u00b7 ')[0] + (k[0] === 'w' ? ' Writing' : k[0] === 's' ? ' Speaking' : l.length && numOf(id) > 10 ? ' Use of English' : ' Reading and Use of English'),
     finish: nx ? {href: partHref(nx.id, k), label: 'Next: paper ' + numOf(nx.id)} : {href: '/app/#' + pack + '-part' + k, label: 'Finish'}};
+}
+/* The other parts of the paper stay one tap away; the address, the way back and the next paper follow the part in view. */
+function movedTo(pack){
+  return function(k, back){ var u = new URL(location.href); u.searchParams.set('part', k); history.replaceState(null, '', u); back.href = backTo(pack); };
 }
 function partsView(S, wlist, slist, states, rlist, bp, k){
   var pack = S.pack, box = el('section'), pick = el('div', 'ppick'), body = el('div'), KEY = 'jpx-part-' + pack, bs = {}, by = {}; box.setAttribute('aria-label', 'By part');
@@ -762,7 +766,7 @@ function reader(user){
       if(!x && !by){ Exam.uoe(o); return; }
       if(x) o.reading = readingOpts(rid, x, note);
       o.part = qs('part'); o.best = function(){ return top; };
-      if(by){ o.only = o.part; o.name = by.name; o.level = by.level; o.finish = by.finish; }
+      if(by){ o.name = by.name; o.level = by.level; o.moved = movedTo(packOf(id)); o.finish = function(){ return byPart(ix, id).finish; }; }
       else { var nw = nextIn(ix, id); o.minutes = EXAMTIME[packOf(id)]; if(nw) o.finish = {href: writingHref(nw), label: 'Next: Writing'}; }
       Exam.full(o);
     }; document.body.appendChild(s);
@@ -1355,7 +1359,7 @@ function writingPage(user){
     function foot(){
       F.foot.textContent = ''; F.foot.appendChild(bar); if(!view) return;
       var a = el('div', 'xacts'); a.appendChild(view.again); a.appendChild(view.fin); F.foot.appendChild(a);
-      if(by){ if(st[view.t.q].finished_at){ var nb = el('a', 'xbtn main', by.finish.label); nb.href = by.finish.href; a.appendChild(nb); } return; }
+      if(by){ if(st[view.t.q].finished_at){ var bf = byPart(ix, id).finish, nb = el('a', 'xbtn main', bf.label); nb.href = bf.href; a.appendChild(nb); } return; }
       if(st[view.t.q].finished_at && now === 'p1'){ var nx = el('button', 'xbtn main', 'Next: Part 2'); nx.type = 'button'; nx.addEventListener('click', function(){ F.open('p2'); }); a.appendChild(nx); }
       if(st[view.t.q].finished_at && now === 'p2' && after){ var ns = el('a', 'xbtn main', 'Next: Speaking'); ns.href = speakingHref(after); a.appendChild(ns); }
     }
@@ -1375,7 +1379,7 @@ function writingPage(user){
       if(k === 'p2' && !view.sw){ var sw = view.sw = el('button', 'xsee', 'Choose a different question'); sw.type = 'button'; sw.addEventListener('click', function(){ meta.choice = null; F.open('p2'); }); view.left.appendChild(sw); }
       view.grow(); if(st[t.q].body && !st[t.q].finished_at) panes.show(1); foot();
     }
-    F = Exam.Frame({back: backTo(pack, 'writing'), name: by ? by.name : 'Test ' + numOf(id), level: by ? by.level : (pk.name || '').split(' \u00b7 ')[0] + ' Writing', parts: [{key: 'p1', label: '1', total: 1}, {key: 'p2', label: '2', total: 1}].filter(function(p){ return !by || p.key === qs('part'); }), show: show});
+    F = Exam.Frame({back: backTo(pack, 'writing'), name: by ? by.name : 'Test ' + numOf(id), level: by ? by.level : (pk.name || '').split(' \u00b7 ')[0] + ' Writing', parts: [{key: 'p1', label: '1', total: 1}, {key: 'p2', label: '2', total: 1}], moved: by ? movedTo(pack) : null, show: show});
     window.addEventListener('resize', function(){ if(view) view.grow(); });
     badges(); F.open(by ? qs('part') : meta.part === 'p2' || (st[t1.q].finished_at && !meta.part) ? 'p2' : 'p1');
   }
@@ -1676,7 +1680,7 @@ function speakingPage(user){
     $('sback').href = backTo(pack, 'speaking');
     var parts = sParts(pack), steps = sSteps(D, pack), seen = {};
     rows.forEach(function(x){ if(x.q > 0 && x.finished_at) seen[x.q] = true; });
-    var by = byPart(ix, id), built = {}, F = Exam.Frame({back: backTo(pack, 'speaking'), name: by ? by.name : 'Test ' + numOf(id), level: by ? by.level : (pk.name || '').split(' \u00b7 ')[0] + ' Speaking', show: show, parts: parts.map(function(p, i){ return {key: p, label: String(i + 1), total: 1}; }).filter(function(p){ return !by || p.key === qs('part'); })});
+    var by = byPart(ix, id), built = {}, F = Exam.Frame({back: backTo(pack, 'speaking'), name: by ? by.name : 'Test ' + numOf(id), level: by ? by.level : (pk.name || '').split(' \u00b7 ')[0] + ' Speaking', show: show, parts: parts.map(function(p, i){ return {key: p, label: String(i + 1), total: 1}; }), moved: by ? movedTo(pack) : null});
     function badges(){ parts.forEach(function(p, i){ F.badge(p, seen[i + 1] ? 'Seen' : '', 'marked', seen[i + 1] ? 'model answers seen' : ''); if(!seen[i + 1]) F.badge(p, '', '', ''); }); }
     function show(p, stage, foot, open){
       var n = parts.indexOf(p) + 1, x = built[p];
@@ -1686,7 +1690,7 @@ function speakingPage(user){
       else { var pg = el('div', 'xpage'); stage.classList.add('one'); pg.appendChild(x.q); stage.appendChild(pg); }
       foot.textContent = ''; var acts = el('div', 'xacts'), b = el('button', 'xbtn main', open ? 'Hide answers' : 'Show answers'); b.type = 'button'; if(open) b.className = 'xbtn';
       b.addEventListener('click', function(){ if(!open && !seen[n]){ seen[n] = true; badges(); DB.saveDraft({paper_id: id, q: n, body: '', words: 0, finished_at: new Date().toISOString(), self: {}, meta: {}}).catch(function(){}); } show(p, stage, foot, !open); });
-      acts.appendChild(b); if(by && open){ var nb = el('a', 'xbtn main', by.finish.label); nb.href = by.finish.href; acts.appendChild(nb); } foot.appendChild(acts); window.dispatchEvent(new Event('resize'));
+      acts.appendChild(b); if(by && open){ var bf = byPart(ix, id).finish, nb = el('a', 'xbtn main', bf.label); nb.href = bf.href; acts.appendChild(nb); } foot.appendChild(acts); window.dispatchEvent(new Event('resize'));
     }
     badges(); F.open(by ? qs('part') : parts[0]);
   }

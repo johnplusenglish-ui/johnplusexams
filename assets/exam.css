@@ -15,9 +15,9 @@ body.x>*:not(.xapp):not(.xsheetw):not(script){display:none!important}
 
 /* The top line: where you came from, which paper this is, and the one thing to press. */
 .xbar{flex:none;display:flex;align-items:center;gap:0 18px;min-height:56px;padding:0 24px;background:#fff;border-bottom:1px solid var(--k)}
-.xback{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--k);text-decoration:none;font-size:.94rem}
-.xback:hover .xbt{text-decoration:underline;text-underline-offset:3px}
-.xname{min-width:0;display:flex;gap:10px;align-items:baseline;padding-left:18px;border-left:1px solid var(--l);white-space:nowrap}
+.xback{flex:none;display:inline-flex;align-items:center;gap:10px;min-height:42px;padding:8px 16px 8px 12px;border:1px solid var(--k);border-radius:3px;color:var(--k);text-decoration:none;font-weight:700;font-size:.94rem;line-height:1.2}
+.xback:hover{background:var(--cell)}.xarrow{flex:none;display:block}
+.xname{min-width:0;display:flex;gap:10px;align-items:baseline;white-space:nowrap}
 .xname b{font-weight:700;overflow:hidden;text-overflow:ellipsis}.xname span{color:var(--s);font-size:.94rem}
 .xfoot{margin-left:auto;display:flex;align-items:center;gap:10px 14px;min-width:0}
 .xacts{display:flex;align-items:center;gap:10px}
@@ -236,9 +236,9 @@ body.xdrag{cursor:col-resize;user-select:none;-webkit-user-select:none}
 
 @media (min-width:900px) and (max-width:1120px){.xin,.ucol,.ucol2{padding-left:28px;padding-right:28px}.xtab{padding:0 14px}}
 @media (max-width:899px){
-  .xbar{min-height:52px;padding:0 12px 0 4px;gap:0 8px}
-  .xbt{display:none}.xback{min-width:44px;justify-content:center;font-size:1.25rem}.xname{border:0;padding:0}.xname span{display:none}
-  .xbar:has(.xtimer){flex-wrap:wrap}.xbar:has(.xtimer) .xfoot{flex:1 1 100%;justify-content:space-between;padding:0 0 8px 12px}.xtimer .muted,.xtimer .wstatus:empty{display:none}
+  .xbar{min-height:54px;padding:0 12px;gap:0 12px}
+  .xbt{display:none}.xback{width:44px;min-height:42px;padding:0;justify-content:center}.xname{border:0;padding:0}.xname span{display:none}
+  .xbar:has(.xtimer){flex-wrap:wrap;padding-top:6px;row-gap:6px}.xbar:has(.xtimer) .xfoot{flex:1 1 100%;justify-content:space-between;padding:0 0 8px}.xtimer .muted,.xtimer .wstatus:empty{display:none}
   .xfold{display:none}
   .xstage{padding:0}.xpage,.xpane,.ucol,.ucol2{border:0}
   .xstage.two{display:flex;flex-direction:column;background:#fff}.xstage.two .xqs,.ucol2{box-shadow:none}
