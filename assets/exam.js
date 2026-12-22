@@ -40,8 +40,10 @@ function Frame(o){
     t.c.textContent = res ? '\u2713 ' + res.score + '/' + res.max : done + '/' + t.p.total;
     t.b.setAttribute('aria-label', 'Part ' + t.p.label + ', ' + (res ? 'you scored ' + res.score + ' out of ' + res.max : done + ' of ' + t.p.total + ' answered'));
   }
+  /* A badge in words, for parts that are written or spoken rather than marked. */
+  function badge(k, text, cls, say){ var t = tabs[k]; t.c.textContent = text || ''; t.c.hidden = !text; t.b.classList.toggle('marked', cls === 'marked'); t.b.classList.toggle('full', cls === 'full'); t.b.setAttribute('aria-label', 'Part ' + t.p.label + (say ? ', ' + say : '')); }
   function after(k){ var i = o.parts.map(function(p){ return p.key; }).indexOf(k); return o.parts[i + 1] || null; }
-  return {open: open, count: count, after: after, stage: stage, foot: foot, app: app, back: o.back, at: function(){ return now; }};
+  return {open: open, count: count, badge: badge, after: after, stage: stage, foot: foot, app: app, back: o.back, at: function(){ return now; }};
 }
 
 /* The foot: chips, then the button. state(q) gives '', 'on', 'ok' or 'bad'. */
@@ -277,5 +279,5 @@ function uoe(o){
   var at = null; try{ at = localStorage.getItem(KEY); }catch(e){}
   F.open(keys.indexOf(at) >= 0 ? at : keys[0]);
 }
-window.Exam = {reading: reading, uoe: uoe};
+window.Exam = {reading: reading, uoe: uoe, Frame: Frame, Panes: Panes, into: into};
 })();

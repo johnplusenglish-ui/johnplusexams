@@ -135,7 +135,32 @@ button.xlet:hover,label.xlet:hover span{border-color:var(--xk)}
 .xstage.uone .slot{cursor:pointer}.xstage.uone .slot:hover{background:var(--xskyl)}
 .xstage .exps summary{display:none}.xstage .exps{max-width:760px;border-top:2px solid var(--xk);margin-top:28px;padding-top:4px}
 
+
+/* Writing and Speaking in the same frame */
+.xtc[hidden]{display:none!important}
+.xstage.one>.xin{max-width:800px;margin:0 auto}
+.xtimer{display:flex;align-items:center;gap:10px 14px;min-width:0}
+.xtimer .wclock{font:700 1.3rem/1 var(--xh);font-variant-numeric:tabular-nums}.xtimer .wclock.over{color:var(--xc)}
+.xtimer .btn{min-height:44px;padding:8px 14px;border:1px solid var(--xl);border-radius:8px;background:#fff;color:var(--xk);font:600 .92rem/1.2 var(--xf);box-shadow:none;transform:none}
+.xtimer .wstatus,.xtip{margin:0;color:var(--xs);font-size:.88rem;line-height:1.35}
+.xapp .wleft h2{font:700 1.5rem/1.2 var(--xh);margin:0 0 12px}
+.xapp .wtop{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 14px;margin:0 -4px;padding:10px 4px;background:var(--xd)}
+.xapp .wtop.done{position:static}
+.xapp .wlabel{margin:0;font-size:1.2rem}.xapp .wcount{margin:0;font-size:.92rem}
+.xapp .wright{padding-top:0}.x .xqs .xin:has(.wright){padding-top:14px}
+.xapp .wbox{resize:none;overflow:hidden}
+.xapp .wcompare{margin-top:28px;padding-top:20px;border-top:2px solid var(--xk)}.xapp .wcompare h2{font:700 1.3rem/1.2 var(--xh);margin:0 0 12px}
+.xapp .wcompare .wself fieldset{background:#fff}
+.wcardq{border:1px solid var(--xl);border-radius:12px;padding:20px 22px 22px;margin:18px 0 0}.wcardq h2{display:flex;align-items:center;gap:10px;font:700 1.2rem/1.2 var(--xh);margin:0 0 12px}.wcardq .xbtn{margin-top:18px}
+.xapp .sinstr{color:var(--xk)}.xapp .sqs{font-size:1.06rem;gap:14px}
+.xqs .sanswers{border:0;padding:0}.xqs .xtitle{margin:0 0 6px}.xqs .sbank li{background:#fff}
+
 @media (max-width:899px){
+  .xfoot:has(.xtimer) .xacts,.xfoot:has(.xtip) .xacts{margin-left:auto}
+  .xtimer .wstatus:empty,.xtimer .muted,.xtip{display:none}.xtimer{flex-wrap:wrap;gap:4px 8px}.xtimer .wclock{font-size:1.1rem}.xtimer .btn{padding:8px 10px;font-size:.86rem}.xtimer .wstatus{flex:1 1 100%;font-size:.76rem;order:3}
+  .xfoot:has(.xtip) .xacts{width:100%}.xfoot:has(.xtip) .xbtn{flex:1}
+  .wcardq{padding:16px}
+
   .xbar{grid-template-columns:auto minmax(0,1fr);gap:0 10px;padding:0 12px;min-height:0;border-bottom:1px solid var(--xl)}
   .xbt{display:none}.xback{min-width:44px;justify-content:center;font-size:1.3rem}.xname{border:0;padding:0;font-size:.95rem}
   .xtabs{grid-column:1/-1;gap:0;margin:0 -12px;border-top:1px solid var(--xr)}
