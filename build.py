@@ -100,7 +100,7 @@ def build():
         pg = meta.get("page", "")
         cur = ' aria-current="page"'
         if app:
-            navhtml = NAV_APP.format(home=cur if pg in ("app-home", "app-writing", "app-speaking") else "", mistakes=cur if pg == "app-mistakes" else "", review=cur if pg == "app-review" else "")
+            navhtml = NAV_APP.format(home=cur if pg in ("app-home", "app-writing", "app-speaking", "app-reading") else "", mistakes=cur if pg == "app-mistakes" else "", review=cur if pg == "app-review" else "")
         else:
             navhtml = NAV_PUBLIC.format(c1=cur if nav == "c1" else "", pricing=cur if nav == "pricing" else "")
         html = HEAD.format(nav=navhtml, title=meta["title"], description=meta["description"].replace('"', "&quot;"), url=url, site=SITE,

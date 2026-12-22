@@ -455,11 +455,12 @@ function pdfPicker(S){
 }
 /* My papers shows one level and one section at a time. The address keeps both (#c1-writing), so the back
    link on a paper returns to the same place. */
-var SECS = [['uoe', 'Use of English'], ['writing', 'Writing'], ['speaking', 'Speaking'], ['progress', 'Progress'], ['downloads', 'Downloads']];
+var SECS = [['uoe', 'Use of English'], ['reading', 'Reading'], ['writing', 'Writing'], ['speaking', 'Speaking'], ['progress', 'Progress'], ['downloads', 'Downloads']];
 function secHead(title, side){
   var h = el('div', 'sheet-head'); h.style.borderColor = 'var(--ink)'; h.appendChild(el('h2', null, title)); if(side) h.appendChild(el('span', 'lv', side)); return h;
 }
-function levelSections(S, attempts, wlist, states, slist){
+function levelSections(S, attempts, wlist, states, slist, rlist, bp){
+  rlist = rlist || [];
   var pack = S.pack, out = {};
   if(S.papers.length) out.uoe = function(){
     var box = el('div', 'stack'); box.appendChild(pgNext(S));
@@ -468,12 +469,13 @@ function levelSections(S, attempts, wlist, states, slist){
     var list = el('div', 'paperlist'); S.papers.forEach(function(P){ list.appendChild(paperCard(P)); });
     sec.appendChild(list); box.appendChild(sec); return box;
   };
+  if(rlist.length) out.reading = function(){ return readingSection(pack, rlist, bp || {}); };
   if(wlist.length) out.writing = function(){ return writingSection(pack, wlist, states); };
   if(slist.length) out.speaking = function(){ return speakingSection(pack, slist, states); };
   if(S.papers.length) out.progress = function(){ return progressView(S, attempts); };
   var hasPdf = function(l){ return l.some(function(p){ return p.pdf_student || p.pdf_teacher; }); };
   var uoePdf = S.papers.some(function(P){ return P.row.pdf_student || P.row.pdf_teacher; });
-  if(uoePdf || hasPdf(wlist) || hasPdf(slist)) out.downloads = function(){
+  if(uoePdf || hasPdf(wlist) || hasPdf(slist) || hasPdf(rlist)) out.downloads = function(){
     var box = el('div', 'stack');
     if(uoePdf){
       var ps = el('section', 'sheet pdfs'); ps.setAttribute('aria-label', 'Use of English PDFs');
@@ -482,6 +484,7 @@ function levelSections(S, attempts, wlist, states, slist){
       ps.appendChild(el('p', 'muted small', 'Each paper is four A4 pages, one part per page. The answers PDF has the key and the explanations. Tick a few to download them together.'));
       ps.appendChild(pdfPicker(S)); box.appendChild(ps);
     }
+    if(hasPdf(rlist)) box.appendChild(pdfList('Reading', 'reading paper', rlist, [['pdf_student', 'Paper'], ['pdf_teacher', 'Answers and explanations']]));
     if(hasPdf(wlist)) box.appendChild(pdfList('Writing', 'writing paper', wlist, [['pdf_student', 'Paper'], ['pdf_teacher', 'Models and comments']]));
     if(hasPdf(slist)) box.appendChild(pdfList('Speaking', 'speaking test', slist, [['pdf_student', 'Candidate paper'], ['pdf_teacher', 'Examiner\'s script and models']]));
     return box;
@@ -518,7 +521,7 @@ function home(user){
       var states = rr[0], lists = rr.slice(1), sums = {}, secs = {}, tabs = $('lvtabs'), stabs = $('sectabs'), panel = $('lvpanel'), btns = {}, cur = {};
       owned.forEach(function(p, n){
         sums[p] = summarise(p, onlyKind(lists[n], 'uoe'), bp, all);
-        secs[p] = levelSections(sums[p], attempts, onlyKind(lists[n], 'writing'), states, onlyKind(lists[n], 'speaking'));
+        secs[p] = levelSections(sums[p], attempts, onlyKind(lists[n], 'writing'), states, onlyKind(lists[n], 'speaking'), onlyKind(lists[n], 'reading'), bp);
       });
       function keys(pack){ return SECS.filter(function(x){ return secs[pack][x[0]]; }); }
       function show(pack, sec, focus){
@@ -607,7 +610,7 @@ function reader(user){
 }
 
 /* ---------- review mode: John checks a paper with the answers filled in and flags what needs changing ---------- */
-var PARTNAME = {part1: 'Part 1', part2: 'Part 2', part3: 'Part 3', part4: 'Part 4'};
+var PARTNAME = {part1: 'Part 1', part2: 'Part 2', part3: 'Part 3', part4: 'Part 4', part5: 'Part 5', part6: 'Part 6', part7: 'Part 7', part8: 'Part 8'};
 function reviewHref(id){ return '/app/paper.html?id=' + encodeURIComponent(id) + '&review=1'; }
 function saver(st, job){
   /* Runs a save and says so; typing saves a moment after the last key. */
@@ -675,16 +678,16 @@ function reviewPage(user){
       notes.forEach(function(n){ (by[n.paper_id] = by[n.paper_id] || []).push(n); });
       box.textContent = '';
       var groups = [];
-      packs.forEach(function(p, i){ ['uoe', 'writing', 'speaking'].forEach(function(k){ groups.push({p: p, k: k, w: k === 'writing', s: k === 'speaking', list: onlyKind(r[i + 1], k)}); }); });
+      packs.forEach(function(p, i){ ['uoe', 'reading', 'writing', 'speaking'].forEach(function(k){ groups.push({p: p, k: k, w: k === 'writing', s: k === 'speaking', r: k === 'reading', list: onlyKind(r[i + 1], k)}); }); });
       groups.forEach(function(G){
-        var p = G.p, W = G.w, SP = G.s, list = G.list; if(!list.length) return;
-        var sec = el('section', 'rvlevel'); sec.id = W ? p + '-writing' : (SP ? p + '-speaking' : p); var h = el('h2', null, PACKS[p].level + (W ? ' Writing' : (SP ? ' Speaking' : ''))), hc = el('span', 'muted'); h.appendChild(hc); sec.appendChild(h);
+        var p = G.p, W = G.w, SP = G.s, RD = G.r, list = G.list; if(!list.length) return;
+        var sec = el('section', 'rvlevel'); sec.id = W ? p + '-writing' : (SP ? p + '-speaking' : (RD ? p + '-reading' : p)); var h = el('h2', null, PACKS[p].level + (W ? ' Writing' : (SP ? ' Speaking' : (RD ? ' Reading' : ' Use of English')))), hc = el('span', 'muted'); h.appendChild(hc); sec.appendChild(h);
         var ol = el('ol', 'rvrows'), c = 0, lvFlags = [];
         list.forEach(function(row, k){
           var ns = by[row.id] || [], fl = ns.filter(function(n){ return n.q !== 0 && n.status === 'flag'; }), whole = ns.filter(function(n){ return n.q === 0; })[0];
           var fx = ns.filter(function(n){ return n.q !== 0 && n.status === 'fixed'; });
           var isDone = !!(whole && whole.status === 'done'); total++; if(isDone){ checked++; c++; } flags += fl.length; fixed += fx.length; lvFlags = lvFlags.concat(fl);
-          var li = el('li'), a = el('a', null); a.href = W ? writingHref(row.id, true) : (SP ? speakingHref(row.id, true) : reviewHref(row.id));
+          var li = el('li'), a = el('a', null); a.href = W ? writingHref(row.id, true) : (SP ? speakingHref(row.id, true) : (RD ? readingHref(row.id, true) : reviewHref(row.id)));
           a.appendChild(el('span', 'n', String(k + 1))); a.appendChild(el('span', 't', row.title));
           var chips = el('span', 'chips');
           if(fl.length) chips.appendChild(el('span', 'chip flag', fl.length + ' to change'));
@@ -694,7 +697,7 @@ function reviewPage(user){
           var out = [];
           fl.sort(function(x, y){ return x.q - y.q; }).forEach(function(n){ out.push('  ' + (W ? 'Question ' + n.q : (SP ? (n.q >= 100 ? 'Photo ' + String(n.part).replace(/^photo /, '') : 'Part ' + n.q) : (PARTNAME[n.part] || n.part) + ', question ' + n.q)) + ': ' + (n.note || 'needs changing (no note)')); });
           if(whole && whole.note) out.push('  Whole paper: ' + whole.note);
-          if(out.length) lines.push(PACKS[p].level + (W ? ' writing paper ' : (SP ? ' speaking test ' : ' paper ')) + (k + 1) + ' (' + row.id + '), ' + row.title + '\n' + out.join('\n'));
+          if(out.length) lines.push(PACKS[p].level + (W ? ' writing paper ' : (SP ? ' speaking test ' : (RD ? ' reading paper ' : ' paper '))) + (k + 1) + ' (' + row.id + '), ' + row.title + '\n' + out.join('\n'));
         });
         hc.textContent = ' ' + c + ' of ' + list.length + ' checked';
         if(lvFlags.length){
@@ -1565,6 +1568,209 @@ function speakingSection(pack, list, states){
   return sec;
 }
 
+/* ---------- reading: the text beside its questions, checked one part at a time ---------- */
+function readingHref(id, review){ return '/app/reading.html?id=' + encodeURIComponent(id) + (review ? '&review=1' : ''); }
+var RPARTS = ['part5', 'part6', 'part7', 'part8'];
+var RTYPE = {mc: 'Multiple choice', gapped: 'Gapped text', cross: 'Cross-text multiple matching', match: 'Multiple matching'};
+var RNUM = {4: 'Four', 5: 'Five', 6: 'Six', 7: 'Seven', 8: 'Eight'};
+function rParts(D){ return RPARTS.filter(function(k){ return D && D[k]; }); }
+/* The first sentence of the rubric comes with the paper; the rest is the exam's own wording for that kind of task. */
+function rRubric(p, pack){
+  var it = p.items, f = it[0].q, l = it[it.length - 1].q, intro = stop(p.intro), ks = Object.keys(p.options || {}), secs = p.sections || [];
+  if(p.type === 'mc') return intro + ' For questions ' + f + ' to ' + l + ', choose the answer (A, B, C or D) which you think fits best according to the text.';
+  if(p.type === 'gapped'){
+    var unit = pack === 'b2' ? 'sentence' : 'paragraph';
+    return intro + ' ' + (RNUM[it.length] || it.length) + ' ' + unit + 's have been removed from the text. Choose from the ' + unit + 's ' + ks[0] + ' to ' + ks[ks.length - 1] + ' the one which fits each gap (' + f + ' to ' + l + '). There is one extra ' + unit + ' which you do not need to use.';
+  }
+  var m = /^Which (\w+)/i.exec(p.lead || ''), noun = m ? (m[1].toLowerCase() === 'person' ? 'people' : m[1].toLowerCase() + 's') : 'sections';
+  return intro + ' For questions ' + f + ' to ' + l + ', choose from the ' + noun + ' (A to ' + secs[secs.length - 1].label + '). The ' + noun + ' may be chosen more than once.';
+}
+/* Paragraphs of a text. evs marks the words that give an answer ({s: words, q: 31}); gap(q) builds the slot for {{q}}. */
+function rParas(host, text, evs, gap){
+  host.textContent = '';
+  String(text || '').split(/\n\s*\n/).forEach(function(par){
+    par = par.trim(); if(!par) return;
+    var cuts = [], re = /\{\{(\d+)\}\}/g, m;
+    while((m = re.exec(par))) cuts.push({a: m.index, b: m.index + m[0].length, gap: Number(m[1])});
+    (evs || []).forEach(function(e){ var i = e.s ? par.indexOf(e.s) : -1; if(i >= 0) cuts.push({a: i, b: i + e.s.length, ev: e}); });
+    cuts.sort(function(x, y){ return x.a - y.a; });
+    var alone = cuts.length === 1 && cuts[0].gap && cuts[0].a === 0 && cuts[0].b === par.length;
+    var box = el(alone ? 'div' : 'p', alone ? 'rgapblock' : null), at = 0;
+    cuts.forEach(function(c){
+      if(c.a < at) return;
+      if(c.a > at) box.appendChild(document.createTextNode(par.slice(at, c.a)));
+      if(c.gap) box.appendChild(gap ? gap(c.gap, alone) : document.createTextNode(''));
+      else { var mk = el('mark', 'rev', par.slice(c.a, c.b)); mk.appendChild(el('sup', null, String(c.ev.q))); box.appendChild(mk); }
+      at = c.b;
+    });
+    if(at < par.length) box.appendChild(document.createTextNode(par.slice(at)));
+    host.appendChild(box);
+  });
+  return host;
+}
+/* One part. st.a holds the letters chosen (by question number); onCheck(score, max, any) is called when it is checked. */
+function rPart(D, pk, pack, st, opts){
+  var p = D[pk], n = Number(pk.slice(4)), marks = p.marks || (p.type === 'match' ? 1 : 2), review = !!opts.review;
+  var sh = el('div', 'sheet rpart' + (review ? ' wreview' : '')), head = el('div', 'sheet-head');
+  head.appendChild(el('h2', null, 'Part ' + n)); head.appendChild(el('span', 'lv', RTYPE[p.type] + ' · ' + p.items.length * marks + ' marks')); sh.appendChild(head);
+  sh.appendChild(el('p', 'rrubric', rRubric(p, pack)));
+  var grid = el('div', 'rgrid'), tx = el('div', 'rtext'), qsb = el('div', 'rqs'), rows = {}, inputs = [], checked = false, redraw = function(){};
+  tx.appendChild(el('h3', null, p.title));
+  function fb(it){ var d = el('div', 'rfb'); d.hidden = true; rows[it.q].fb = d; return d; }
+  function pick(q, v){ if(checked) return; if(v) st.a[q] = v; else delete st.a[q]; opts.save(); }
+  function letters(it, labs, name){
+    var g = el('span', 'rlets'); g.setAttribute('role', 'radiogroup'); g.setAttribute('aria-label', 'Answer to question ' + it.q);
+    labs.forEach(function(L){
+      var l = el('label', 'rlet'), c = el('input'); c.type = 'radio'; c.name = name + it.q; c.value = L; c.checked = st.a[it.q] === L;
+      c.addEventListener('change', function(){ pick(it.q, L); });
+      l.appendChild(c); l.appendChild(el('span', null, L)); g.appendChild(l); inputs.push(c);
+    });
+    return g;
+  }
+  if(p.type === 'mc'){
+    var body = el('div'); tx.appendChild(body);
+    redraw = function(evs){ rParas(body, p.text, evs); }; redraw();
+    p.items.forEach(function(it){
+      var f = el('fieldset', 'ritem'), lg = el('legend'); lg.appendChild(el('b', 'rq', String(it.q))); lg.appendChild(document.createTextNode(' ' + it.stem)); f.appendChild(lg);
+      ['A', 'B', 'C', 'D'].forEach(function(L){
+        var l = el('label', 'ropt'), c = el('input'); c.type = 'radio'; c.name = 'r' + it.q; c.value = L; c.checked = st.a[it.q] === L;
+        c.addEventListener('change', function(){ pick(it.q, L); });
+        l.appendChild(c); l.appendChild(el('b', null, L)); l.appendChild(el('span', null, it.options[L])); f.appendChild(l); inputs.push(c);
+      });
+      rows[it.q] = {box: f, it: it}; f.appendChild(fb(it)); qsb.appendChild(f);
+    });
+  } else if(p.type === 'gapped'){
+    var gbody = el('div'), ks = Object.keys(p.options), optrow = {}, by = {}; tx.appendChild(gbody);
+    p.items.forEach(function(it){ by[it.q] = it; });
+    var used = function(){ ks.forEach(function(L){ optrow[L].classList.toggle('used', !checked && p.items.some(function(it){ return st.a[it.q] === L; })); }); };
+    rParas(gbody, p.text, null, function(q, alone){
+      var w = el(alone ? 'div' : 'span', 'rgap'), sel = el('select'); sel.setAttribute('aria-label', 'Gap ' + q);
+      sel.appendChild(new Option(String(q) + ' ...', ''));
+      ks.forEach(function(L){ sel.appendChild(new Option(String(q) + '  ' + L, L)); });
+      sel.value = st.a[q] || '';
+      sel.addEventListener('change', function(){ pick(q, sel.value); used(); });
+      var fill = el('span', 'rfill'); fill.hidden = true;
+      w.appendChild(sel); w.appendChild(fill); inputs.push(sel);
+      rows[q] = {box: w, it: by[q], fill: fill, sel: sel}; return w;
+    });
+    var ol = el('ul', 'rbank');
+    ks.forEach(function(L){ var li = el('li'); li.appendChild(el('b', null, L)); li.appendChild(el('span', null, p.options[L])); optrow[L] = li; ol.appendChild(li); });
+    qsb.appendChild(ol);
+    var fbs = el('div', 'rfbs'); p.items.forEach(function(it){ var d = fb(it); fbs.appendChild(d); }); qsb.appendChild(fbs);
+    used();
+  } else {
+    var secs = p.sections, sbody = {};
+    secs.forEach(function(s){
+      var d = el('div', 'rsec'), h = el('h4'); h.appendChild(el('b', 'rlab', s.label)); if(s.name) h.appendChild(document.createTextNode(' ' + s.name)); d.appendChild(h);
+      sbody[s.label] = el('div'); d.appendChild(sbody[s.label]); tx.appendChild(d);
+    });
+    redraw = function(evs){ secs.forEach(function(s){ rParas(sbody[s.label], s.text, (evs || []).filter(function(e){ return e.sec === s.label; })); }); }; redraw();
+    qsb.appendChild(el('p', 'rlead', p.lead + ' ...'));
+    p.items.forEach(function(it){
+      var r = el('div', 'ritem rrow'), t = el('p'); t.appendChild(el('b', 'rq', String(it.q))); t.appendChild(document.createTextNode(' ' + it.statement)); r.appendChild(t);
+      r.appendChild(letters(it, secs.map(function(s){ return s.label; }), 'r'));
+      rows[it.q] = {box: r, it: it}; r.appendChild(fb(it)); qsb.appendChild(r);
+    });
+  }
+  grid.appendChild(tx); grid.appendChild(qsb); sh.appendChild(grid);
+  var acts = el('div', 'wacts'), go = el('button', 'btn main', 'Check Part ' + n), again = el('button', 'btn', 'Try this part again'), score = el('p', 'rscore'); go.type = again.type = 'button'; again.hidden = true; score.setAttribute('role', 'status');
+  acts.appendChild(go); acts.appendChild(again); if(!review){ sh.appendChild(acts); sh.appendChild(score); }
+  function show(){
+    checked = true; var sc = 0, max = p.items.length * marks, any = false, evs = [];
+    p.items.forEach(function(it){
+      var r = rows[it.q], given = st.a[it.q] || '', ok = given === it.answer; if(given) any = true; if(ok) sc += marks;
+      r.box.classList.add(ok ? 'ok' : 'bad');
+      r.fb.hidden = false; r.fb.textContent = ''; r.fb.className = 'rfb ' + (ok ? 'ok' : 'bad');
+      var top = el('p', 'rverdict'); top.appendChild(el('b', null, (p.type === 'gapped' ? it.q + ': ' : '') + (ok ? 'Correct' : (given ? 'Not quite' : 'Not answered')) + '. '));
+      top.appendChild(document.createTextNode('The answer is ' + it.answer + '.')); r.fb.appendChild(top);
+      rich(r.fb.appendChild(el('p')), it.explain);
+      if(it.why) rich(r.fb.appendChild(el('p', 'rwhy')), it.why);
+      if(r.fill){ r.fill.hidden = false; r.fill.textContent = ''; r.fill.appendChild(el('b', null, it.answer + ' ')); r.fill.appendChild(document.createTextNode(p.options[it.answer])); }
+      if(it.evidence) evs.push({s: it.evidence, q: it.q, sec: it.answer});
+    });
+    redraw(evs);
+    inputs.forEach(function(c){ c.disabled = true; });
+    go.hidden = true; again.hidden = false; score.textContent = 'You scored ' + sc + ' out of ' + max + '.';
+    return {score: sc, max: max, any: any};
+  }
+  go.addEventListener('click', function(){ var r = show(); opts.checked(pk, r); score.scrollIntoView({block: 'nearest'}); });
+  again.addEventListener('click', function(){
+    p.items.forEach(function(it){ delete st.a[it.q]; }); delete st.done[pk]; opts.save();
+    var fresh = rPart(D, pk, pack, st, opts); sh.parentNode.replaceChild(fresh.el, sh); fresh.el.scrollIntoView({block: 'start'});
+  });
+  if(review || st.done[pk]) show();
+  return {el: sh, rows: rows};
+}
+function readingPage(user){
+  var id = qs('id'), gate = $('rgate'), root = $('rd'), pack = packOf(id), pk = PACKS[pack] || {};
+  if(!user){ gate.textContent = 'Sign in to open this paper. '; var a = el('a', null, 'Sign in'); a.href = '/app/'; gate.appendChild(a); return; }
+  var wantReview = qs('review') === '1';
+  Promise.all([DB.paper(id), wantReview ? DB.reviewer() : false]).then(function(r){
+    var D = r[0], parts = rParts(D);
+    document.title = (wantReview && r[1] ? 'Review · ' : '') + (D.name || 'Reading') + ' · ' + (pk.level || '') + ' · johnplusexams';
+    $('rname').textContent = (D.name || 'Reading paper') + ' · ' + (pk.name || '').split(' · ')[0] + (D.minutes ? ' · Suggested time: ' + D.minutes + ' minutes' : '');
+    $('rtitle').textContent = D.part5.title;
+    if(r[1]) return Promise.all([DB.notes(id), DB.index(pack)]).then(function(x){ gate.remove(); review(D, parts, x[0], onlyKind(x[1], 'reading')); });
+    gate.remove(); $('rback').href = backTo(pack, 'reading');
+    var KEY = 'jpx-rd-' + id, st = LS.get(KEY, {}); st.a = st.a || {}; st.done = st.done || {};
+    var opts = {save: function(){ LS.set(KEY, st); }, checked: function(k, res){
+      st.done[k] = {score: res.score, max: res.max}; LS.set(KEY, st);
+      if(res.any) DB.saveAttempt({paper_id: id, part: k, score: res.score, max: res.max});
+    }};
+    var panels = parts.map(function(k){ var w = el('div'); w.appendChild(rPart(D, k, pack, st, opts).el); return w; });
+    root.appendChild(tabset(parts.map(function(k){ return 'Part ' + k.slice(4); }), panels, 'Parts of the paper'));
+  }).catch(function(e){
+    console.error(e);
+    gate.textContent = 'This paper is part of a pack your account does not have yet. ';
+    var a = el('a', null, 'See the ' + (pk.level || 'C1') + ' pack'); a.href = (pk.page || '/pricing/') + '#pricing'; gate.appendChild(a);
+  });
+
+  /* Review: every part with the answers in, the explanations open, and a flag on every question. */
+  function review(D, parts, notes, index){
+    var by = {}, pos = index.map(function(p){ return p.id; }).indexOf(id), next = index[pos + 1];
+    notes.forEach(function(n){ by[n.q] = n; });
+    var back = $('rback'); back.textContent = '\u2190 All papers'; back.href = '/app/review.html#' + pack + '-reading';
+    var head = el('div', 'sheet rvhead-w'), cnt = el('span', 'muted');
+    head.appendChild(el('b', null, 'Review: ' + (PACKS[pack] || {}).level + ' reading paper ' + (pos + 1) + ' of ' + index.length + '. ')); head.appendChild(cnt); root.appendChild(head);
+    function count(){ var n = Object.keys(by).filter(function(q){ return q !== '0' && by[q].status === 'flag'; }).length; cnt.textContent = n ? n + (n === 1 ? ' question' : ' questions') + ' to change' : 'Nothing marked yet'; }
+    var st = {a: {}, done: {}};
+    parts.forEach(function(k){ D[k].items.forEach(function(it){ st.a[it.q] = it.answer; }); });
+    parts.forEach(function(k){
+      var P = rPart(D, k, pack, st, {review: true, save: function(){}, checked: function(){}});
+      D[k].items.forEach(function(it){ flagBox(P.rows[it.q].fb, id, it.q, k, by, count, 'What should change in question ' + it.q); });
+      root.appendChild(P.el);
+    });
+    var end = el('div', 'sheet rvend'), whole = by[0] || {}, done = whole.status === 'done';
+    end.appendChild(el('h2', null, 'The whole paper'));
+    var ta = el('textarea'), stt = el('span', 'st'); stt.setAttribute('role', 'status'); ta.placeholder = 'Anything about the paper as a whole? You can leave this empty.'; ta.setAttribute('aria-label', 'Note on the whole paper'); ta.value = whole.note || '';
+    function saveWhole(){ return DB.setNote({paper_id: id, q: 0, part: '', status: done ? 'done' : 'open', note: ta.value.trim()}); }
+    var sv = saver(stt, saveWhole); ta.addEventListener('input', function(){ sv.soon(); });
+    var rowb = el('div', 'rv'), ok = el('button', 'btn main', next ? 'Checked. Next paper' : 'Checked. Back to the list'), skip = el('a', 'btn', next ? 'Skip to the next paper' : 'Back to the list');
+    ok.type = 'button'; skip.href = next ? readingHref(next.id, true) : back.href;
+    ok.addEventListener('click', function(){ done = true; ok.disabled = true; stt.textContent = 'Saving...'; saveWhole().then(function(){ location.href = skip.href; }).catch(function(){ ok.disabled = false; stt.textContent = 'Not saved. Check your connection.'; }); });
+    end.appendChild(ta); rowb.appendChild(ok); rowb.appendChild(skip); rowb.appendChild(stt); end.appendChild(rowb);
+    if(done) end.appendChild(el('p', 'st', 'You have already marked this paper as checked.'));
+    root.appendChild(end); count();
+  }
+}
+/* The Reading section on My papers. bp is the best attempt at each part (paper id|part). */
+function readingSection(pack, list, bp){
+  var sec = el('section'); sec.setAttribute('aria-label', 'Reading papers');
+  var parts = pack === 'c1' ? RPARTS : RPARTS.slice(0, 3), done = 0, cards = el('div', 'paperlist');
+  list.forEach(function(p, i){
+    var a = el('a', 'pcard'); a.href = readingHref(p.id);
+    var got = parts.map(function(k){ return bp[p.id + '|' + k]; }).filter(Boolean), sc = 0, mx = 0; got.forEach(function(x){ sc += x.score; mx += x.max; });
+    var top = el('span', 'ptop'); top.appendChild(el('span', 'eyebrow', 'Reading paper ' + (i + 1)));
+    if(got.length === parts.length){ done++; top.appendChild(el('span', 'chip done', sc + '/' + mx)); }
+    else if(got.length) top.appendChild(el('span', 'chip some', got.length + ' of ' + parts.length + ' parts'));
+    a.appendChild(top); a.appendChild(el('span', 't', p.title)); a.appendChild(el('span', 'topics', p.topics || '')); cards.appendChild(a);
+  });
+  sec.appendChild(secHead('Reading', done + ' of ' + list.length + ' finished'));
+  sec.appendChild(el('p', 'muted', 'Full reading papers with the text beside the questions. Check a part and you get your score, an explanation for every answer and the place in the text that gives it.'));
+  sec.appendChild(cards);
+  return sec;
+}
+
 /* The header on signed-in pages: Sign out, the count on My Mistakes, and Review for reviewers. */
 function appNav(user){
   var so = document.querySelector('[data-signout]'), mc = document.querySelector('[data-mcount]'), rv = document.querySelector('[data-reviewer]');
@@ -1598,6 +1804,7 @@ function boot(){
     else if(PAGE === 'app-review') reviewPage(user);
     else if(PAGE === 'app-writing') writingPage(user);
     else if(PAGE === 'app-speaking') speakingPage(user);
+    else if(PAGE === 'app-reading') readingPage(user);
   });
 }
 if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
