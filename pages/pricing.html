@@ -3,55 +3,25 @@ description: €20 per level or €45 for all three. One payment for 12 months o
 path: pricing/index.html
 nav: pricing
 ---
-<section class="stack" style="padding-top:clamp(10px,3vw,30px)">
-  <div class="sec-head"><p class="eyebrow">Pricing</p><h1>One payment, 12 months.</h1><p>No subscription. Nothing renews automatically. Prices include VAT where it applies.</p></div>
-  <div class="grid3" id="buy">
-    <article class="sheet price">
-      <h3>B2 First · Use of English</h3>
-      <p class="amount">€20<small>one payment, 12 months</small></p>
-      <ul class="ticks">
-        <li>30 full Use of English papers online</li>
-        <li>Instant marking and an explanation for every answer</li>
-        <li>My Mistakes and progress</li>
-        <li>Student PDFs, and teacher PDFs with the key and explanations</li>
-        <li>Teachers can use the papers with their own classes</li>
-      </ul>
-      <div class="foot"><a class="btn main" href="#" data-buy="b2" aria-disabled="true">Opening soon</a></div>
-    </article>
-    <article class="sheet price">
-      <h3>C1 Advanced · Use of English</h3>
-      <p class="amount">€20<small>one payment, 12 months</small></p>
-      <ul class="ticks">
-        <li>30 full Use of English papers online</li>
-        <li>Instant marking and an explanation for every answer</li>
-        <li>My Mistakes and progress</li>
-        <li>Student PDFs, and teacher PDFs with the key and explanations</li>
-        <li>Teachers can use the papers with their own classes</li>
-      </ul>
-      <div class="foot"><a class="btn main" href="#" data-buy="c1" aria-disabled="true">Opening soon</a></div>
-    </article>
-    <article class="sheet price">
-      <h3>C2 Proficiency · Use of English</h3>
-      <p class="amount">€20<small>one payment, 12 months</small></p>
-      <ul class="ticks">
-        <li>30 full Use of English papers online</li>
-        <li>Instant marking and an explanation for every answer</li>
-        <li>My Mistakes and progress</li>
-        <li>Student PDFs, and teacher PDFs with the key and explanations</li>
-        <li>Teachers can use the papers with their own classes</li>
-      </ul>
-      <div class="foot"><a class="btn main" href="#" data-buy="c2" aria-disabled="true">Opening soon</a></div>
-    </article>
-  </div>
-  <article class="sheet price featured bundle">
-    <div>
-      <h3>All three levels</h3>
-      <p class="muted">B2 First, C1 Advanced and C2 Proficiency: every paper, explanation and PDF. €15 less than buying each level on its own. Made for teachers with classes at more than one level.</p>
-    </div>
-    <div class="bundle-buy">
-      <p class="amount">€45<small>one payment, 12 months</small></p>
-      <a class="btn main" href="#" data-buy="all" aria-disabled="true">Opening soon</a>
-    </div>
-  </article>
-  <p class="small muted">Payments are handled securely by Stripe, which acts as the seller and handles VAT. After paying, sign in with the same email to open your papers.</p>
+<div class="sec-head"><h1>One payment, 12 months.</h1><p>No subscription. Nothing renews automatically. Prices include VAT where it applies.</p></div>
+<div id="buy">
+  <table class="tbl packs">
+  <thead><tr><th scope="col">Exam</th><th scope="col">What you get</th><th scope="col">12 months</th><th scope="col"><span class="sr">Buy</span></th></tr></thead>
+  <tbody>
+    <tr><th scope="row">B2 First</th><td>30 Use of English papers and 10 Reading papers</td><td class="pr">€20</td><td class="go"><a class="btn main" href="/pricing/#buy" data-buy="b2">Buy now</a></td></tr>
+    <tr><th scope="row">C1 Advanced</th><td>30 Use of English papers and 10 Reading papers</td><td class="pr">€20</td><td class="go"><a class="btn main" href="/pricing/#buy" data-buy="c1">Buy now</a></td></tr>
+    <tr><th scope="row">C2 Proficiency</th><td>30 Use of English papers and 10 Reading papers</td><td class="pr">€20</td><td class="go"><a class="btn main" href="/pricing/#buy" data-buy="c2">Buy now</a></td></tr>
+    <tr class="all"><th scope="row">All three levels</th><td>Every paper at every level, €15 less than buying them one by one</td><td class="pr">€45</td><td class="go"><a class="btn main" href="/pricing/#buy" data-buy="all">Buy now</a></td></tr>
+  </tbody>
+</table>
+</div>
+<section class="band" style="max-width:var(--read)">
+  <h2 style="margin-bottom:16px">In every pack</h2>
+  <ul class="ticks">
+      <li>Every answer marked at once, with an explanation</li>
+      <li>My Mistakes and your progress</li>
+      <li>Student PDFs, and teacher PDFs with the key and explanations</li>
+      <li>Teachers can use the papers with their own classes</li>
+    </ul>
 </section>
+<p class="small muted" style="margin-top:28px;max-width:var(--read)">Payments are handled securely by Stripe, which acts as the seller and handles VAT. After paying, sign in with the same email to open your papers.</p>

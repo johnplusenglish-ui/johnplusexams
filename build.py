@@ -32,7 +32,7 @@ HEAD = """<!doctype html>
 <meta property="og:url" content="{url}">
 <meta property="og:type" content="website">
 <meta property="og:image" content="{site}/assets/img/og.jpg">
-<meta name="theme-color" content="#D9DEE5">
+<meta name="theme-color" content="#FFFFFF">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/assets/fonts/outfit-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -165,9 +165,11 @@ def build_sample():
     t = open(os.path.join(ROOT, "src/paper_template.html"), encoding="utf-8").read()
     data = json.load(open(os.path.join(ROOT, "src/sample-c1.json"), encoding="utf-8"))
     js = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-    assert "var DATA = __DATA__;" in t and "var PHOTO = '__PHOTO__'" in t
-    page = t.replace("var DATA = __DATA__;", "var DATA = " + js + ";")
-    page = page.replace("var PHOTO = '__PHOTO__'", "var PHOTO = '/assets/img/john.jpg'")
+    i, j = t.index("<script>"), t.rindex("</script>")
+    ver = hashlib.md5(open(os.path.join(ROOT, "assets/paper-engine.js"), "rb").read()).hexdigest()[:8]
+    page = t[:i] + ('<script>window.__PAPER__ = %s;</script>\n<script src="/assets/paper-engine.js?v=%s"></script>\n'
+        "<script>if(window.Exam) Exam.uoe({id: 'c1-sample', back: '/', backLabel: 'johnplusexams', name: 'Free paper', level: 'C1 Advanced', finish: {href: '/c1-use-of-english/#pricing', label: 'See the C1 pack'}});</script>\n") % (js, ver) + t[j + len("</script>"):]
+    page = page.replace("</head>", '<link rel="stylesheet" href="/assets/exam.css">\n<script src="/assets/exam.js"></script>\n</head>', 1)
     page = page.replace("__TITLE__", "Reading and Use of English, C1 Advanced")
     page = page.replace('<meta name="viewport"', '<link rel="icon" href="/favicon.svg" type="image/svg+xml">\n<meta name="viewport"', 1)
     for bad in ("—", "–"):

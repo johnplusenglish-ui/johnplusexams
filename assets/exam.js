@@ -1,5 +1,5 @@
-/* The exam screen: one bar for the parts, the text and the questions side by side (one at a time on a phone),
-   and a foot with a chip for every question and one button. Used by the reading papers and by Use of English. */
+/* The exam screen: the text on the left page and the questions on the right (one at a time on a phone), one button at
+   the top, and one strip at the bottom with every part and the questions of the open one. Used by all four papers. */
 (function(){
 'use strict';
 function el(t, c, x){ var n = document.createElement(t); if(c) n.className = c; if(x != null) n.textContent = x; return n; }
@@ -15,43 +15,40 @@ function into(pane, node, block){
 
 /* parts: [{key, label, total}]. The caller fills the stage for a part and tells the frame what is answered. */
 function Frame(o){
-  var app = el('div', 'xapp'), bar = el('header', 'xbar'), stage = el('main', 'xstage'), foot = el('footer', 'xfoot'), now = null, tabs = {};
-  stage.id = 'xmain';
-  var back = el('a', 'xback'); back.href = o.back; back.setAttribute('aria-label', 'Back to my papers'); back.appendChild(el('span', 'xarrow', '\u2190')); back.appendChild(el('span', 'xbt', 'My papers'));
+  var app = el('div', 'xapp'), bar = el('header', 'xbar'), stage = el('main', 'xstage'), foot = el('div', 'xfoot'), nav = el('nav', 'xnav'), now = null, tabs = {};
+  stage.id = 'xmain'; nav.setAttribute('aria-label', 'Parts and questions');
+  var bl = o.backLabel || 'My papers', back = el('a', 'xback'); back.href = o.back; back.setAttribute('aria-label', 'Back to ' + bl); back.appendChild(el('span', 'xarrow', '\u2190')); back.appendChild(el('span', 'xbt', bl));
   var nm = el('div', 'xname'); nm.appendChild(el('b', null, o.name)); nm.appendChild(el('span', null, o.level));
-  var tl = el('div', 'xtabs'); tl.setAttribute('role', 'tablist'); tl.setAttribute('aria-label', 'Parts of the paper');
-  o.parts.forEach(function(p, i){
-    var b = btn('xtab'); b.setAttribute('role', 'tab'); b.setAttribute('aria-controls', 'xmain'); var a = el('span', 'xtl'); a.appendChild(el('span', 'xpw', 'Part ')); a.appendChild(document.createTextNode(p.label));
-    var c = el('span', 'xtc'); b.appendChild(a); b.appendChild(c); tabs[p.key] = {b: b, c: c, p: p};
+  o.parts.forEach(function(p){
+    var g = el('div', 'xp'), b = btn('xtab'); b.appendChild(el('span', 'xtl', 'Part ' + p.label));
+    var c = el('span', 'xtc'); b.appendChild(c); g.appendChild(b); nav.appendChild(g); tabs[p.key] = {b: b, c: c, p: p, g: g};
     b.addEventListener('click', function(){ open(p.key); });
-    b.addEventListener('keydown', function(e){ var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if(!d) return; e.preventDefault(); var q = o.parts[(i + d + o.parts.length) % o.parts.length]; open(q.key); tabs[q.key].b.focus(); });
-    tl.appendChild(b);
   });
-  bar.appendChild(back); bar.appendChild(nm); bar.appendChild(tl);
-  app.appendChild(bar); app.appendChild(stage); app.appendChild(foot);
+  bar.appendChild(back); bar.appendChild(nm); bar.appendChild(foot);
+  app.appendChild(bar); app.appendChild(stage); app.appendChild(nav);
   document.body.classList.add('x'); document.body.appendChild(app);
   function open(k){
     now = k;
-    o.parts.forEach(function(p){ var on = p.key === k; tabs[p.key].b.setAttribute('aria-selected', on ? 'true' : 'false'); tabs[p.key].b.tabIndex = on ? 0 : -1; });
+    o.parts.forEach(function(p){ var on = p.key === k, t = tabs[p.key], ch = t.g.querySelector('.xchips'); t.g.classList.toggle('on', on); if(on) t.b.setAttribute('aria-current', 'step'); else t.b.removeAttribute('aria-current'); if(ch) ch.remove(); });
     stage.className = 'xstage'; o.show(k, stage, foot);
   }
   function count(k, done, res){
-    var t = tabs[k]; t.b.classList.toggle('marked', !!res); t.b.classList.toggle('full', !res && done === t.p.total);
-    t.c.textContent = res ? '\u2713 ' + res.score + '/' + res.max : done + '/' + t.p.total;
+    var t = tabs[k]; t.g.classList.toggle('marked', !!res); t.g.classList.toggle('full', !res && done === t.p.total); t.c.classList.add('n');
+    t.c.textContent = res ? res.score + '/' + res.max : done + ' of ' + t.p.total;
     t.b.setAttribute('aria-label', 'Part ' + t.p.label + ', ' + (res ? 'you scored ' + res.score + ' out of ' + res.max : done + ' of ' + t.p.total + ' answered'));
   }
   /* A badge in words, for parts that are written or spoken rather than marked. */
-  function badge(k, text, cls, say){ var t = tabs[k]; t.c.textContent = text || ''; t.c.hidden = !text; t.b.classList.toggle('marked', cls === 'marked'); t.b.classList.toggle('full', cls === 'full'); t.b.setAttribute('aria-label', 'Part ' + t.p.label + (say ? ', ' + say : '')); }
+  function badge(k, text, cls, say){ var t = tabs[k]; t.c.textContent = text || ''; t.c.hidden = !text; t.g.classList.toggle('marked', cls === 'marked'); t.g.classList.toggle('full', cls === 'full'); t.b.setAttribute('aria-label', 'Part ' + t.p.label + (say ? ', ' + say : '')); }
   function after(k){ var i = o.parts.map(function(p){ return p.key; }).indexOf(k); return o.parts[i + 1] || null; }
-  return {open: open, count: count, badge: badge, after: after, stage: stage, foot: foot, app: app, back: o.back, at: function(){ return now; }};
+  return {open: open, count: count, badge: badge, after: after, stage: stage, foot: foot, app: app, back: o.back, finish: o.finish, slot: function(){ return tabs[now].g; }, at: function(){ return now; }};
 }
 
-/* The foot: chips, then the button. state(q) gives '', 'on', 'ok' or 'bad'. */
+/* The question numbers go in the strip, beside the open part; the button goes at the top. state(q) gives '', 'on', 'ok' or 'bad'. */
 function Foot(F, o){
   var f = F.foot; f.textContent = '';
-  var chips = el('div', 'xchips' + (o.qs.length > 8 ? ' many' : '')), acts = el('div', 'xacts'), map = {}; chips.setAttribute('role', 'group'); chips.setAttribute('aria-label', 'Go to a question');
+  var chips = el('div', 'xchips'), acts = el('div', 'xacts'), map = {}; chips.setAttribute('role', 'group'); chips.setAttribute('aria-label', 'Go to a question');
   o.qs.forEach(function(q){ var b = btn('xchip', String(q)); b.addEventListener('click', function(){ o.go(q); }); map[q] = b; chips.appendChild(b); });
-  f.appendChild(chips); f.appendChild(acts);
+  F.slot().appendChild(chips); f.appendChild(acts);
   function sync(cur){
     o.qs.forEach(function(q){
       var s = o.state(q); map[q].className = 'xchip' + (s ? ' ' + s : '') + (cur === q ? ' cur' : '');
@@ -68,11 +65,13 @@ function Foot(F, o){
     });
     acts.appendChild(go);
   }
-  function done(res, key){
-    acts.textContent = ''; var s = el('p', 'xscore'); s.setAttribute('role', 'status'); s.appendChild(el('span', null, 'You scored ')); s.appendChild(el('b', null, res.score + '/' + res.max)); acts.appendChild(s);
-    var ag = btn('xbtn', 'Try again'); ag.addEventListener('click', o.again); acts.appendChild(ag);
-    var nx = F.after(key), n = nx ? btn('xbtn main', 'Part ' + nx.label + ' \u2192') : el('a', 'xbtn main', 'Finish');
-    if(nx) n.addEventListener('click', function(){ F.open(nx.key); }); else n.href = F.back;
+  /* host is where the mark goes: the top of the questions page. */
+  function done(res, key, host, first){
+    acts.textContent = ''; var old = F.stage.querySelector('.xres'); if(old) old.remove();
+    var r = el('div', 'xres'), s = el('p'); s.setAttribute('role', 'status'); s.appendChild(document.createTextNode('You scored ')); s.appendChild(el('b', null, String(res.score))); s.appendChild(document.createTextNode(' out of ' + res.max)); r.appendChild(s);
+    var ag = btn('xbtn', 'Try again'); ag.addEventListener('click', o.again); r.appendChild(ag); host.insertBefore(r, first || null);
+    var nx = F.after(key), n = nx ? btn('xbtn main', 'Next: Part ' + nx.label) : el('a', 'xbtn main', F.finish ? F.finish.label : 'Finish');
+    if(nx) n.addEventListener('click', function(){ F.open(nx.key); }); else n.href = F.finish ? F.finish.href : F.back;
     acts.appendChild(n);
   }
   return {sync: sync, before: before, done: done};
@@ -110,8 +109,11 @@ function around(text, q){
   var parts = String(text).split('{{' + q + '}}'), clean = function(s){ return s.replace(/\{\{(\d+)\}\}/g, '(gap $1)').replace(/\s+/g, ' ').trim(); };
   var l = clean(parts[0] || ''), r = clean(parts[1] || ''), p = el('p', 'xaround');
   if(l.length > 150) l = '...' + l.slice(-150).replace(/^\S*\s/, ' '); if(r.length > 150) r = r.slice(0, 150).replace(/\s\S*$/, '') + ' ...';
-  p.appendChild(document.createTextNode(l + ' ')); p.appendChild(el('b', 'xnum', String(q))); p.appendChild(document.createTextNode(' ' + r)); return p;
+  p.appendChild(document.createTextNode(l + ' ')); p.appendChild(el('b', 'xno', String(q))); p.appendChild(document.createTextNode(' ' + r)); return p;
 }
+
+/* The exam prints the question numbers and the letters in its instructions in bold. */
+function strong(box, s){ String(s).split(/(\d+ to \d+|\b[A-H] to [A-H]\b|A, B, C or D)/).forEach(function(x, i){ if(x) box.appendChild(i % 2 ? el('b', null, x) : document.createTextNode(x)); }); return box; }
 
 /* ---------- a reading paper ---------- */
 function reading(o){
@@ -125,8 +127,7 @@ function reading(o){
     var unit = o.pack === 'b2' ? 'sentence' : 'paragraph', gapped = p.type === 'gapped';
     var P = Panes(stage, [gapped ? 'Text and gaps' : 'Text', gapped ? (res ? 'Explanations' : unit.charAt(0).toUpperCase() + unit.slice(1) + 's') : 'Questions']);
     var A = P.text, B = P.qs, inA = el('div', 'xin'), inB = el('div', 'xin'); A.appendChild(inA); B.appendChild(inB);
-    var kick = el('p', 'xkick'); kick.appendChild(el('b', null, 'Part ' + k.slice(4))); kick.appendChild(document.createTextNode(' ' + o.types[p.type] + ', ' + p.items.length * marks + ' marks')); inA.appendChild(kick);
-    inA.appendChild(el('p', 'xrub', o.rubric(p))); inA.appendChild(el('h1', 'xtitle', p.title));
+    inA.appendChild(el('h1', 'xpart', 'Part ' + k.slice(4))); inA.appendChild(strong(el('p', 'xrub'), o.rubric(p))); inA.appendChild(el('h2', 'xtitle', p.title));
     var ft = Foot(F, {qs: qs, check: check, again: again, state: function(q){ var a = st.a[q]; return res ? (a === by[q].answer ? 'ok' : 'bad') : (a ? 'on' : ''); }, go: go});
     function touch(){ o.save(); F.count(k, done(k), res); ft.sync(cur); }
     function here(q){ cur = q; ft.sync(q); }
@@ -147,11 +148,11 @@ function reading(o){
     if(p.type === 'mc'){
       var body = el('div', 'xread'); inA.appendChild(body); o.paras(body, p.text, evs()); tag(body);
       p.items.forEach(function(it){
-        var f = el('fieldset', 'xq'), lg = el('legend'); lg.appendChild(el('b', 'xnum', String(it.q))); lg.appendChild(el('span', null, it.stem)); f.appendChild(lg); box[it.q] = f;
+        var f = el('fieldset', 'xq'), lg = el('legend'); lg.appendChild(el('b', 'xno', String(it.q))); lg.appendChild(el('span', null, it.stem)); f.appendChild(lg); box[it.q] = f;
         ['A', 'B', 'C', 'D'].forEach(function(L){
           var l = el('label', 'xopt'), c = el('input'); c.type = 'radio'; c.name = 'x' + it.q; c.value = L; c.checked = st.a[it.q] === L; c.disabled = !!res;
           if(res){ if(L === it.answer) l.classList.add('right'); else if(c.checked) l.classList.add('wrong'); }
-          c.addEventListener('change', function(){ set(it.q, L); }); l.appendChild(c); l.appendChild(el('b', null, L)); l.appendChild(el('span', null, it.options[L])); f.appendChild(l);
+          c.addEventListener('change', function(){ set(it.q, L); }); l.appendChild(c); l.appendChild(el('b', 'xloz', L)); l.appendChild(el('span', null, it.options[L])); f.appendChild(l);
         });
         if(res) verdict(it, f); inB.appendChild(f);
       });
@@ -159,15 +160,15 @@ function reading(o){
 
     function matching(){
       var labs = p.sections.map(function(s){ return s.label; }), hd = {};
-      var jump = el('div', 'xjump'); jump.setAttribute('role', 'group'); jump.setAttribute('aria-label', 'Go to a section');
-      p.sections.forEach(function(s){ var j = btn('xlet', s.label); j.setAttribute('aria-label', 'Go to section ' + s.label + (s.name ? ', ' + s.name : '')); j.addEventListener('click', function(){ into(A, hd[s.label], 'sec'); var y = hd[s.label]; A.scrollTo({top: A.scrollTop + y.getBoundingClientRect().top - A.getBoundingClientRect().top - 64, behavior: calm() ? 'auto' : 'smooth'}); }); jump.appendChild(j); });
+      var jump = el('div', 'xjump'); jump.setAttribute('role', 'group'); jump.setAttribute('aria-label', 'Go to a section'); jump.appendChild(el('span', null, 'Go to'));
+      p.sections.forEach(function(s){ var j = btn(null, s.label); j.setAttribute('aria-label', 'Go to section ' + s.label + (s.name ? ', ' + s.name : '')); j.addEventListener('click', function(){ into(A, hd[s.label], 'sec'); var y = hd[s.label]; A.scrollTo({top: A.scrollTop + y.getBoundingClientRect().top - A.getBoundingClientRect().top - 62, behavior: calm() ? 'auto' : 'smooth'}); }); jump.appendChild(j); });
       inA.appendChild(jump);
-      p.sections.forEach(function(s){ var d = el('div', 'xsec'), h = el('h2'); h.appendChild(el('b', 'xnum', s.label)); if(s.name) h.appendChild(el('span', null, s.name)); d.appendChild(h); hd[s.label] = h; var b = el('div', 'xread'); o.paras(b, s.text, evs().filter(function(e){ return e.sec === s.label; })); tag(b); d.appendChild(b); inA.appendChild(d); });
-      inB.appendChild(el('p', 'xlead', p.lead + ' ...'));
+      p.sections.forEach(function(s){ var d = el('div', 'xsec'), h = el('h2', null, s.label); d.appendChild(h); if(s.name) h.after(el('p', 'xsn', s.name)); hd[s.label] = h; var b = el('div', 'xread'); o.paras(b, s.text, evs().filter(function(e){ return e.sec === s.label; })); tag(b); d.appendChild(b); inA.appendChild(d); });
+      inB.appendChild(el('p', 'xlead', p.lead));
       p.items.forEach(function(it){
-        var r = el('div', 'xq xrow'), t = el('p', 'xst'); t.id = 'xs' + it.q; t.appendChild(el('b', 'xnum', String(it.q))); t.appendChild(el('span', null, it.statement)); r.appendChild(t); box[it.q] = r;
+        var r = el('div', 'xq xrow'), t = el('p', 'xst'); t.id = 'xs' + it.q; t.appendChild(el('b', 'xno', String(it.q))); t.appendChild(el('span', null, it.statement)); r.appendChild(t); box[it.q] = r;
         var g = el('div', 'xlets'); g.setAttribute('role', 'radiogroup'); g.setAttribute('aria-labelledby', t.id);
-        labs.forEach(function(L){ var l = el('label', 'xlet'), c = el('input'); c.type = 'radio'; c.name = 'x' + it.q; c.value = L; c.checked = st.a[it.q] === L; c.disabled = !!res; if(res){ if(L === it.answer) l.classList.add('right'); else if(c.checked) l.classList.add('wrong'); } c.addEventListener('change', function(){ set(it.q, L); }); l.appendChild(c); l.appendChild(el('span', null, L)); g.appendChild(l); });
+        labs.forEach(function(L){ var l = el('label', 'xlet'), c = el('input'); c.type = 'radio'; c.name = 'x' + it.q; c.value = L; c.checked = st.a[it.q] === L; c.disabled = !!res; if(res){ if(L === it.answer) l.classList.add('right'); else if(c.checked) l.classList.add('wrong'); } c.addEventListener('change', function(){ set(it.q, L); }); l.appendChild(c); l.appendChild(el('b', 'xloz', L)); g.appendChild(l); });
         r.appendChild(g); if(res) verdict(it, r); inB.appendChild(r);
       });
     }
@@ -178,7 +179,7 @@ function reading(o){
       function draw(){
         o.paras(body, p.text, null, function(q, alone){
           var g = el(alone ? 'div' : 'span', 'xgap' + (alone ? ' block' : '')), L = st.a[q], it = by[q], ok = L === it.answer; box[q] = g;
-          g.appendChild(el('b', 'xnum', String(q)));
+          g.appendChild(el('b', 'xno', String(q)));
           if(res){
             g.classList.add(ok ? 'ok' : 'bad');
             var x = el('span', 'xgt'); x.appendChild(el('b', null, it.answer + ' ')); x.appendChild(document.createTextNode(p.options[it.answer])); g.appendChild(x);
@@ -203,7 +204,7 @@ function reading(o){
       }
       function list(host, q){
         ks.forEach(function(L){
-          var c = btn('xcard'), u = where(L); c.appendChild(el('b', null, L)); var t = el('span'); t.appendChild(document.createTextNode(p.options[L]));
+          var c = btn('xcard'), u = where(L); c.appendChild(el('b', 'xloz', L)); var t = el('span'); t.appendChild(document.createTextNode(p.options[L]));
           if(u){ t.appendChild(el('span', 'xused', u === q ? 'In this gap. Tap to take it out' : 'In gap ' + u)); c.classList.add(u === q ? 'mine' : 'used'); }
           c.appendChild(t); c.setAttribute('aria-pressed', u === q ? 'true' : 'false'); c.addEventListener('click', function(){ place(L); }); host.appendChild(c);
         });
@@ -211,9 +212,9 @@ function reading(o){
       function tray(q){ var b = el('div', 'xsheetb'); b.appendChild(around(p.text, q)); list(b, q); sheet = Sheet('Gap ' + q + ': choose a ' + unit, b, function(){ sheet = null; }); }
       function cards(){
         inB.textContent = ''; box = box || {};
-        if(res){ p.items.forEach(function(it){ var d = el('div', 'xq xrow'), t = el('p', 'xst'); t.appendChild(el('b', 'xnum', String(it.q))); t.appendChild(el('span', null, 'Gap ' + it.q)); d.appendChild(t); var v = verdict(it, d), s = v.querySelector('.xsee'), g = box[it.q]; var n = s.cloneNode(true); s.replaceWith(n); n.textContent = 'Show me the gap'; n.addEventListener('click', function(){ P.show(0); requestAnimationFrame(function(){ into(A, g); g.classList.remove('flash'); void g.offsetWidth; g.classList.add('flash'); }); }); inB.appendChild(d); it._row = d; });
+        if(res){ p.items.forEach(function(it){ var d = el('div', 'xq xrow'), t = el('p', 'xst'); t.appendChild(el('b', 'xno', String(it.q))); t.appendChild(el('span', null, 'Gap ' + it.q)); d.appendChild(t); var v = verdict(it, d), s = v.querySelector('.xsee'), g = box[it.q]; var n = s.cloneNode(true); s.replaceWith(n); n.textContent = 'Show me the gap'; n.addEventListener('click', function(){ P.show(0); requestAnimationFrame(function(){ into(A, g); g.classList.remove('flash'); void g.offsetWidth; g.classList.add('flash'); }); }); inB.appendChild(d); it._row = d; });
           p.items.forEach(function(it){ box[it.q] = it._row; delete it._row; }); return; }
-        var h = el('p', 'xlead'); h.appendChild(document.createTextNode('Which ' + unit + ' fits gap ')); h.appendChild(el('b', 'xnum', String(act))); inB.appendChild(h); list(inB, act);
+        var h = el('p', 'xlead'); h.textContent = 'Which ' + unit + ' fits gap ' + act + '?'; inB.appendChild(h); list(inB, act);
       }
       active = function(q){ act = q; cur = q; Object.keys(box).forEach(function(x){ box[x].classList.toggle('act', Number(x) === q); }); cards(); ft.sync(q); };
       act = qs.filter(function(q){ return !st.a[q]; })[0] || qs[0]; if(!res) cur = act;
@@ -227,7 +228,7 @@ function reading(o){
       F.count(k, done(k), st.done[k]); F.open(k); F.stage.querySelectorAll('.xsw')[1].click();
     }
     function again(){ p.items.forEach(function(it){ delete st.a[it.q]; }); delete st.done[k]; o.save(); F.count(k, 0, null); F.open(k); }
-    if(res) ft.done(res, k); else ft.before();
+    if(res) ft.done(res, k, inB, inB.firstChild); else ft.before();
     ft.sync(cur);
     B.addEventListener('focusin', function(e){ if(gapped) return; qs.forEach(function(q){ if(box[q] && box[q].contains(e.target)) here(q); }); });
   }
@@ -238,7 +239,7 @@ function reading(o){
 function uoe(o){
   var paper = document.getElementById('paper'), t = window.__PAPER__.tests[0], keys = ['part1', 'part2', 'part3', 'part4'].filter(function(k){ return t[k]; }), results = {}, KEY = 'jpx-uoe-at-' + o.id;
   var sheets = {}; keys.forEach(function(k){ sheets[k] = paper.querySelector('.p-' + k); });
-  var F = Frame({back: o.back, name: o.name, level: o.level, show: show, parts: keys.map(function(k){ return {key: k, label: k.slice(4), total: t[k].items.length}; })});
+  var F = Frame({back: o.back, backLabel: o.backLabel, finish: o.finish, name: o.name, level: o.level, show: show, parts: keys.map(function(k){ return {key: k, label: k.slice(4), total: t[k].items.length}; })});
   function g(q){ return document.getElementById('g-' + q); }
   function has(k, q){ var x = g(q); return !!(x && (k === 'part1' ? x.textContent.trim() : x.value.trim())); }
   function n(k){ return t[k].items.filter(function(it){ return has(k, it.q); }).length; }
@@ -253,25 +254,27 @@ function uoe(o){
     var p = t[k], sh = sheets[k], one = k !== 'part1', P = null; curq = null;
     if(!sh._split){
       sh._split = true; var h = sh.querySelector('.head h1, .head h2'); if(h){ h.textContent = 'Part ' + k.slice(4); }
+      Array.prototype.forEach.call(sh.querySelectorAll('.rubric p'), function(x){ Array.prototype.slice.call(x.childNodes).forEach(function(c){ if(c.nodeType === 3){ var f = document.createDocumentFragment(); strong(f, c.data); c.replaceWith(f); } }); });
       if(!one){ var l = el('div', 'ucol'), r = el('div', 'ucol2'), op = sh.querySelector('.opts'), ex = sh.querySelector('.exps'); while(sh.firstChild) l.appendChild(sh.firstChild); r.appendChild(op); r.appendChild(ex); sh.appendChild(l); sh.appendChild(r);
         p.items.forEach(function(it){ var s = g(it.q); s.setAttribute('role', 'button'); s.tabIndex = 0; function tap(){ pick(it); } s.addEventListener('click', tap); s.addEventListener('keydown', function(e){ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); tap(); } }); }); }
     }
-    stage.textContent = ''; stage.classList.add(one ? 'one' : 'uone'); stage.appendChild(sh); stage.scrollTop = 0;
+    stage.textContent = ''; stage.classList.add(one ? 'one' : 'uone'); if(one){ var pg = el('div', 'xpage'); pg.appendChild(sh); stage.appendChild(pg); } else stage.appendChild(sh);
+    var scroller = one ? pg : phone.matches ? stage : null;
     window.dispatchEvent(new Event('resize'));
     function pick(it){
       curq = it.q; ft.sync(it.q); if(results[k]) return;
       var row = sh.querySelector('.opt[data-q="' + it.q + '"]').closest('.orow');
       if(!phone.matches){ into(sh.querySelector('.ucol2'), row); row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash'); return; }
       var b = el('div', 'xsheetb'), S; b.appendChild(around(t.part1.text.replace('{{0}}', t.part1.example ? t.part1.example.options[t.part1.example.answer] : ''), it.q));
-      ['A', 'B', 'C', 'D'].forEach(function(L){ var c = btn('xcard'), src = sh.querySelector('.opt[data-q="' + it.q + '"][data-l="' + L + '"]'); c.appendChild(el('b', null, L)); c.appendChild(el('span', null, it.options[L])); var on = src.getAttribute('aria-pressed') === 'true'; c.setAttribute('aria-pressed', on ? 'true' : 'false'); if(on) c.classList.add('mine'); c.addEventListener('click', function(){ src.click(); S.close(); setTimeout(upd, 0); }); b.appendChild(c); });
+      ['A', 'B', 'C', 'D'].forEach(function(L){ var c = btn('xcard plain'), src = sh.querySelector('.opt[data-q="' + it.q + '"][data-l="' + L + '"]'); c.appendChild(el('b', 'xloz', L)); c.appendChild(el('span', null, it.options[L])); var on = src.getAttribute('aria-pressed') === 'true'; c.setAttribute('aria-pressed', on ? 'true' : 'false'); if(on) c.classList.add('mine'); c.addEventListener('click', function(){ src.click(); S.close(); setTimeout(upd, 0); }); b.appendChild(c); });
       S = Sheet('Gap ' + it.q, b);
     }
     ft = Foot(F, {qs: p.items.map(function(it){ return it.q; }),
       state: function(q){ var r = results[k]; if(r){ var i = p.items.map(function(it){ return it.q; }).indexOf(q), m = r.marks[i]; return m.full ? 'ok' : m.part ? 'half' : 'bad'; } return has(k, q) ? 'on' : ''; },
-      go: function(q){ var x = g(q); curq = q; into(one || phone.matches ? stage : sh.querySelector('.ucol'), x); if(one && !results[k]) x.focus({preventScroll: true}); else if(!one) pick(p.items.filter(function(it){ return it.q === q; })[0]); ft.sync(q); },
+      go: function(q){ var x = g(q); curq = q; into(scroller || sh.querySelector('.ucol'), x); if(one && !results[k]) x.focus({preventScroll: true}); else if(!one) pick(p.items.filter(function(it){ return it.q === q; })[0]); ft.sync(q); },
       check: function(){ sh.querySelector('.pcheck').click(); marked(true); },
-      again: function(){ var c = sh.querySelector('.pclear'); c.click(); c.click(); delete results[k]; F.count(k, 0, null); F.open(k); }});
-    function marked(fresh){ var x = document.getElementById('ex-' + k); if(x){ x.open = true; } F.count(k, n(k), results[k]); ft.done(results[k], k); ft.sync(); if(fresh) into(one || phone.matches ? stage : sh.querySelector('.ucol2'), one || phone.matches ? x : x, 'top'); }
+      again: function(){ var or = sh.querySelector('.xres'); if(or) or.remove(); var c = sh.querySelector('.pclear'); c.click(); c.click(); delete results[k]; F.count(k, 0, null); F.open(k); }});
+    function marked(fresh){ var x = document.getElementById('ex-' + k); if(x){ x.open = true; } F.count(k, n(k), results[k]); var c2 = sh.querySelector('.ucol2'), r1; ft.done(results[k], k, one ? sh : c2, one ? x : c2.firstChild); r1 = sh.querySelector('.xres'); ft.sync(); if(fresh) into(scroller || c2, r1, 'top'); }
     if(results[k]) marked(false); else ft.before();
     ft.sync(null);
     if(!sh._foc){ sh._foc = true; sh.addEventListener('focusin', function(e){ var m = /^g-(\d+)$/.exec(e.target.id || ''); if(m){ curq = Number(m[1]); ft.sync(curq); } }); }
