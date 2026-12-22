@@ -1,5 +1,5 @@
 /* The exam screen (assets/exam.js), set like the printed Cambridge booklet: two white pages on a desk, black ink,
-   thin rules, a plain sans for instructions and questions, a serif for the reading texts, and answer-sheet lozenges.
+   thin rules, a plain sans for instructions and questions, a serif for the reading texts, and plain bold letters.
    Colour means one thing each: blue is where you are, green is right, red is wrong.
    Everything is under body.x, so the review screens keep their own look. */
 .x{--k:#000;--s:#4A4F5C;--l:#C2C6CE;--r:#DFE2E7;--cell:#E4E6EA;--desk:#E9EBEE;--b:#1559CC;--bl:#E8EEFF;--g:#0B6B60;--gl:#E3F5F1;--c:#B42B26;--cl:#FCE9E8;
@@ -30,11 +30,18 @@ body.x>*:not(.xapp):not(.xsheetw):not(script){display:none!important}
 .xstage{flex:1;min-height:0;width:100%;max-width:1360px;margin:0 auto;padding:18px 24px 0;position:relative}
 .xpage,.xpane{background:#fff;border:1px solid var(--l);border-bottom:0}
 .xpane{min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;container-type:inline-size}
-.xstage.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr)}
+.xstage.two{display:grid;grid-template-columns:var(--split,50%) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 .xstage.two .xqs{border-left:0;box-shadow:inset 9px 0 9px -9px rgba(0,0,0,.22)}
 .xstage.two .xtext{border-right:1px solid var(--l)}
 .xstage.one{max-width:880px;padding-bottom:0}
 .xstage.one>.xpage{height:100%;overflow-y:auto;overscroll-behavior:contain}
+/* The fold between the pages: drag it, or use the arrow keys, to give one page more room. */
+.xfold{position:absolute;z-index:3;top:18px;bottom:0;left:calc(24px + (100% - 48px)*var(--fold,.5));width:18px;cursor:col-resize;touch-action:none;display:grid;place-items:center}
+.xfold::before{content:"";width:12px;height:52px;margin-left:-6px;border:1px solid var(--k);background:#fff linear-gradient(90deg,transparent 3px,var(--k) 3px 4px,transparent 4px 6px,var(--k) 6px 7px,transparent 7px) center/10px 22px no-repeat}
+.xfold:hover::before,.xfold.on::before{background-color:var(--bl);border-color:var(--b)}
+.xfold.on::after{content:"";position:absolute;top:0;bottom:0;left:-1px;width:2px;background:var(--b)}
+.xfold:focus-visible{outline:0}.xfold:focus-visible::before{outline:3px solid #2176FF}
+body.xdrag{cursor:col-resize;user-select:none;-webkit-user-select:none}
 .xswitch{display:none}
 .xin{padding:34px 44px 72px}
 .xpart{margin:0 0 16px;text-align:center;font:700 1.0625rem/1.3 var(--sans)}
@@ -49,32 +56,35 @@ body.x>*:not(.xapp):not(.xsheetw):not(script){display:none!important}
 .xjump button{min-width:40px;height:40px;border:0;background:none;color:var(--b)!important;font-weight:700!important;text-decoration:underline;text-underline-offset:3px}
 .xjump button:hover{background:var(--bl)}
 
-/* An answer-sheet lozenge: an oval with its letter, inked in when you choose it. */
-.xloz{flex:none;display:inline-grid;place-items:center;width:34px;height:24px;border:1.25px solid var(--k);border-radius:50%;font:700 .82rem/1 var(--sans);background:#fff}
+/* An option letter: plain bold, as printed. When you choose it, it turns white on black. */
+.xloz{flex:none;display:inline-grid;place-items:center;width:28px;height:28px;font:700 1rem/1 var(--sans)}
 
 /* Questions. */
 .xq{border:0;margin:0 0 30px;padding:0;min-width:0}
 .xq legend,.xst{display:grid;grid-template-columns:38px minmax(0,1fr);padding:0;margin:0 0 6px;width:100%;line-height:1.45}
 .xno{font-weight:700;font-variant-numeric:tabular-nums}
-.xopt{position:relative;display:grid;grid-template-columns:34px minmax(0,1fr);gap:0 14px;align-items:center;min-height:42px;margin:0 0 0 28px;padding:6px 10px;line-height:1.4;cursor:pointer;border-radius:3px}
+.xopt{position:relative;display:grid;grid-template-columns:28px minmax(0,1fr);gap:0 10px;align-items:start;min-height:42px;margin:0 0 0 30px;padding:7px 8px;line-height:1.4;cursor:pointer;border-radius:3px}
 .xopt input,.xlet input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.xopt>span{padding-top:3px}
 .xopt:hover,.xlet:hover{background:#F1F3F6}
+.xopt:has(input:checked)>span{font-weight:700}
 .x input:checked+.xloz,.xcard.mine .xloz{background:var(--k);color:#fff}
 .xopt:has(input:focus-visible),.xlet:has(input:focus-visible){outline:3px solid #2176FF;outline-offset:0}
 .xopt input:disabled,.xlet input:disabled{cursor:default}
 .xopt:has(input:disabled):hover,.xlet:has(input:disabled):hover{background:none}
-.xopt.right .xloz,.xlet.right .xloz{background:var(--g)!important;border-color:var(--g);color:#fff}
-.xopt.wrong .xloz,.xlet.wrong .xloz{background:var(--c)!important;border-color:var(--c);color:#fff}
+.xopt.right .xloz,.xlet.right .xloz{background:var(--g)!important;color:#fff}
+.xopt.wrong .xloz,.xlet.wrong .xloz{background:var(--c)!important;color:#fff}
 .xopt.right>span{font-weight:700;color:var(--g)}.xopt.wrong>span{color:var(--c);text-decoration:line-through;text-decoration-thickness:1px}
 
-/* Matching: the statement, then its line of the answer sheet. */
+/* Matching: the statement, then a row of joined boxes, one for each section. */
 .xlead{margin:0 0 14px;font-weight:700;line-height:1.4}
 .xrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 18px;align-items:center;margin:0;padding:9px 0;border-top:1px solid var(--r)}
 .xrow:last-child{border-bottom:1px solid var(--r)}
 .xrow .xst{margin:0}.xrow .xfb{grid-column:1/-1}
 .xlets{display:flex}
-.xlet{position:relative;display:grid;place-items:center;width:44px;height:44px;border-radius:3px;cursor:pointer}
-@container (max-width:560px){.xrow{grid-template-columns:minmax(0,1fr)}.xlets{padding-left:30px}}
+.xlet{position:relative;display:grid;width:40px;height:40px;margin-left:-1px;border:1px solid var(--k);cursor:pointer}.xlet:first-child{margin-left:0}
+.xlet .xloz{width:100%;height:100%}
+@container (max-width:560px){.xrow{grid-template-columns:minmax(0,1fr)}.xlets{padding:4px 0 6px 38px}}
 
 /* Gaps, as printed: a shaded number cell and an empty box. The box is what you press, and it shows what you chose. */
 .xgap{cursor:pointer}
@@ -94,12 +104,12 @@ body.x>*:not(.xapp):not(.xsheetw):not(script){display:none!important}
 .xgap.ok .xno{background:var(--g);color:#fff}.xgap.bad .xno{background:var(--c);color:#fff}
 .xgap.ok:not(.block) .xgt,.xgap.bad:not(.block) .xgt{background:var(--gl)}
 .xyou{color:var(--c);font:700 .9rem/1.4 var(--sans)}.xgap.block .xyou{grid-column:2;padding:0 14px 10px}.xgap:not(.block) .xyou{margin-left:8px;white-space:nowrap}
-.xcard{display:grid;grid-template-columns:34px minmax(0,1fr);gap:0 16px;width:100%;text-align:left;margin:0;padding:14px 8px 14px 4px;border:0;border-top:1px solid var(--r);background:none;border-radius:0}
+.xcard{display:grid;grid-template-columns:28px minmax(0,1fr);gap:0 12px;width:100%;text-align:left;margin:0;padding:14px 8px 14px 4px;border:0;border-top:1px solid var(--r);background:none;border-radius:0}
 .xcard:last-child{border-bottom:1px solid var(--r)}
 .xcard:hover{background:#F1F3F6}
-.xcard .xloz{margin-top:2px}.xcard>span:last-child{font:400 1.0625rem/1.5 var(--serif)}
+.xcard .xloz{margin-top:-2px}.xcard>span:last-child{font:400 1.0625rem/1.5 var(--serif)}
 .xcard.plain>span:last-child{font:400 1.0625rem/1.5 var(--sans)}
-.xcard.used>span:last-child{color:var(--s)}.xcard.used .xloz{background:var(--cell)}
+.xcard.used>span:last-child{color:var(--s)}.xcard.used .xloz{color:var(--s)}
 .xused{display:block;margin-top:4px;font:700 .86rem/1.4 var(--sans);color:var(--s)}.xcard.mine .xused{color:var(--k)}
 
 /* After checking: the mark at the top of the page, then why under each question. */
@@ -152,7 +162,7 @@ body.x>*:not(.xapp):not(.xsheetw):not(script){display:none!important}
 .xstage .exline{margin:12px 0 0;font-size:.98rem}
 .xstage .rubric{margin:0}.xstage .ttl{margin:18px 0 14px;padding-top:20px;border-top:1px solid var(--k);font:700 1.2rem/1.3 var(--sans)}
 .xstage .text p{font-size:1.0625rem;line-height:2.1;margin:0 0 12px}
-.xstage.uone>.sheet{height:100%;min-height:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr)}
+.xstage.uone>.sheet{height:100%;min-height:0;padding:0;display:grid;grid-template-columns:var(--split,50%) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 .ucol,.ucol2{background:#fff;border:1px solid var(--l);border-bottom:0;padding:34px 44px 72px;overflow-y:auto;overscroll-behavior:contain;container-type:inline-size}
 .ucol2{border-left:0;box-shadow:inset 9px 0 9px -9px rgba(0,0,0,.22)}
 .ucol2 .opts{margin:0;gap:0}
@@ -160,12 +170,15 @@ body.x>*:not(.xapp):not(.xsheetw):not(script){display:none!important}
 .x .orow:last-child{border-bottom:1px solid var(--r)}
 .x .orow .no{font-weight:700;line-height:44px}
 .x .ochoices{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px}
-.x .opt{gap:12px;min-height:44px;padding:4px 6px;border-radius:3px;font:400 1rem/1.25 var(--sans)!important}
+.x .opt{gap:8px;min-height:44px;padding:4px 6px;border-radius:3px;font:400 1rem/1.25 var(--sans)!important}
 .x .opt:hover:not(:disabled){background:#F1F3F6}
-.x .opt b{width:34px;height:24px;border:1.25px solid var(--k)!important;border-radius:50%;background:#fff;font:700 .82rem/1 var(--sans)}
-.x .opt[aria-pressed=true] b{background:var(--k);color:#fff}
-.x .opt.right{color:var(--g)!important;font-weight:700!important}.x .opt.right b{background:var(--g);border-color:var(--g)!important;color:#fff}
-.x .opt.wrong{color:var(--c)!important}.x .opt.wrong b{background:var(--c);border-color:var(--c)!important;color:#fff}
+.x .opt b{width:28px;height:28px;border:0!important;border-radius:0;background:none;font:700 1rem/1 var(--sans)}
+.x .opt[aria-pressed=true]{font-weight:700!important}.x .opt[aria-pressed=true] b{background:var(--k);color:#fff}
+.x .opt.right{color:var(--g)!important;font-weight:700!important}.x .opt.right b{background:var(--g);color:#fff}
+.x .opt.wrong{color:var(--c)!important}.x .opt.wrong b{background:var(--c);color:#fff}
+@container (max-width:360px){.x .ochoices{grid-template-columns:minmax(0,1fr)}.x .opt{min-height:40px}}
+@container (min-width:700px){.x .ochoices{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.x .gn{margin:0 3px 0 0}
 .xstage.uone .slot{cursor:pointer}.xstage.uone .slot:hover{background:var(--bl)}
 .x .key{border:0;padding:0;margin:0 0 6px;font-size:1rem;letter-spacing:.02em}
 .x .q{grid-template-columns:38px minmax(0,1fr);gap:0;margin:0 0 30px}
@@ -189,8 +202,7 @@ body.x>*:not(.xapp):not(.xsheetw):not(script){display:none!important}
 .xapp .wnotes ul{color:var(--k);gap:6px}
 .xapp .wrubric{font-weight:400}.xapp .wrubric p+p{margin-top:12px}
 .xapp .whelp{margin-top:26px;border-top:1px solid var(--r);border-bottom:1px solid var(--r);padding:4px 0}
-.xapp .whelp summary{font:400 1rem/1.4 var(--sans);color:var(--b)}
-.xapp .wstage ul{display:block;padding-left:1.1em;list-style:disc}.xapp .wstage li{background:none;padding:2px 0;border-radius:0;font-size:1rem}
+.xapp .whelp summary{font:700 1rem/1.4 var(--sans)}.xapp .whelp summary:focus-visible{outline-width:2px;outline-offset:-2px}
 .xapp .wtop{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 14px;padding:34px 0 10px;background:#fff}
 .xapp .wtop.done{position:static}
 .xqs .xin:has(.wright){padding-top:0}.xapp .wright{padding:0}
@@ -201,14 +213,14 @@ body.x>*:not(.xapp):not(.xsheetw):not(script){display:none!important}
 .xapp .wtabs{gap:0;border-bottom:1px solid var(--k)}.xapp .wtab{border:0;border-radius:0;background:none;font:400 1rem/1.2 var(--sans)}.xapp .wtab:hover{background:var(--cell)}.xapp .wtab[aria-selected=true]{background:var(--k);color:#fff;font-weight:700}
 .xapp .wanswer{border:0;padding:0;font:400 1.0625rem/1.6 var(--sans)}.xapp .wq{background:#FFF1CC;border:0}
 .xapp .wself fieldset{border-color:var(--l);border-radius:0}.xapp .wself legend,.xapp .wmodel h4,.xapp .wafter h4{font-family:var(--sans)}
-.xapp .wscore .btn{border:1.25px solid var(--k);border-radius:50%;width:44px;min-width:0;min-height:32px;padding:0;background:#fff;box-shadow:none;transform:none}.xapp .wscore .btn[aria-checked=true]{background:var(--k)}
+.xapp .wscore{gap:0}.xapp .wscore>span{margin-right:12px}.xapp .wscore .btn{border:1px solid var(--k);border-radius:0;width:40px;min-width:0;min-height:40px;margin-left:-1px;padding:0;background:#fff}.xapp .wscore .btn[aria-checked=true]{background:var(--k)}
 .wcardq{margin:0;padding:24px 0 28px;border-top:1px solid var(--k)}.wcardq h2{display:grid;grid-template-columns:38px 1fr;margin:0 0 10px;font:700 1.0625rem/1.4 var(--sans)}.wcardq .wtask,.wcardq .xbtn{margin-left:38px}.wcardq .wlim{display:none}.wcardq .xbtn{margin-top:18px}
 .wpick1 .xrub{border:0;padding:0;text-align:center}
 
 /* Speaking. */
 .xkind{margin:-12px 0 22px;padding:0 0 16px;border-bottom:1px solid var(--k);text-align:center;font-size:.98rem}
 .xapp .sinstr{color:var(--k)}.xapp .sqs{font-size:1.0625rem;gap:16px}.xapp .sqs li,.xapp .sqs b{font-weight:400}
-.xqs .sanswers{border:0;padding:0}.xqs .sbank li{background:none;border:1px solid var(--l);border-radius:0}
+.xqs .sanswers{border:0;padding:0}
 .xapp h4,.xapp h3{font-family:var(--sans)!important}
 
 @media (min-width:900px) and (max-width:1120px){.xin,.ucol,.ucol2{padding-left:28px;padding-right:28px}.xtab{padding:0 14px}}
@@ -216,6 +228,7 @@ body.x>*:not(.xapp):not(.xsheetw):not(script){display:none!important}
   .xbar{min-height:52px;padding:0 12px 0 4px;gap:0 8px}
   .xbt{display:none}.xback{min-width:44px;justify-content:center;font-size:1.25rem}.xname{border:0;padding:0}.xname span{display:none}
   .xbar:has(.xtimer){flex-wrap:wrap}.xbar:has(.xtimer) .xfoot{flex:1 1 100%;justify-content:space-between;padding:0 0 8px 12px}.xtimer .muted,.xtimer .wstatus:empty{display:none}
+  .xfold{display:none}
   .xstage{padding:0}.xpage,.xpane,.ucol,.ucol2{border:0}
   .xstage.two{display:flex;flex-direction:column;background:#fff}.xstage.two .xqs,.ucol2{box-shadow:none}
   .xswitch{flex:none;display:flex;border-bottom:1px solid var(--k)}
@@ -223,7 +236,7 @@ body.x>*:not(.xapp):not(.xsheetw):not(script){display:none!important}
   .xstage.gapphone .xswitch,.xstage.gapphone .xqs{display:none}
   .xpane{flex:1}.xstage[data-pane="0"] .xqs,.xstage[data-pane="1"] .xtext{display:none}
   .xin,.xstage .sheet{padding:22px 18px 48px}.xtitle{font-size:1.5rem}
-  .xopt{margin-left:-8px;padding:6px 8px}.xfb{margin-left:0}.xsec{grid-template-columns:26px minmax(0,1fr)}.xlets{padding-left:0}
+  .xopt{margin-left:-7px;padding:7px 7px}.xfb{margin-left:0}.xsec{grid-template-columns:26px minmax(0,1fr)}.xlets{padding-left:34px}.xlet{width:44px;height:44px}
   .xq legend,.xst,.x .q{grid-template-columns:34px minmax(0,1fr)}
   .xnav{flex-wrap:wrap;padding:0 0 env(safe-area-inset-bottom,0px);min-height:0}
   .xp{display:contents}.xchips{order:-1;flex:1 1 100%;padding:0 0 0 1px;border-bottom:1px solid var(--l)}
@@ -237,7 +250,7 @@ body.x>*:not(.xapp):not(.xsheetw):not(script){display:none!important}
 }
 @media (prefers-reduced-motion:reduce){.xsheet,.flash{animation:none}.flash{outline:3px solid #2176FF;outline-offset:2px}}
 /* small finishing */
-.xstage .p-part4>.q:first-of-type{margin-bottom:26px;padding-bottom:22px;border-bottom:1px solid var(--k)}
+.xstage .rubric+.q{margin-top:16px;margin-bottom:26px;padding-bottom:22px;border-bottom:1px solid var(--k)}
 .xapp .wcompare .muted{margin:0 0 14px;color:var(--s)}
 .xapp .sqs,.xapp .spart-body,.xapp .sanswers{font-family:var(--sans)}
 .xapp .spart-body>.sblock:first-child h3,.xapp .spart-body>h3:first-child{border-top:0;padding-top:0;margin-top:0}

@@ -77,6 +77,26 @@ function Foot(F, o){
   return {sync: sync, before: before, done: done};
 }
 
+/* The fold between two pages. Drag it to make one page wider; double-click puts it back in the middle. It's remembered. */
+var SPLIT = 'jpx-split', split = .5;
+try{ var sv = Number(localStorage.getItem(SPLIT)); if(sv >= .3 && sv <= .7) split = sv; }catch(e){}
+function Fold(stage){
+  var f = el('div', 'xfold'), left = 0, wide = 1, raf = 0;
+  f.tabIndex = 0; f.setAttribute('role', 'separator'); f.setAttribute('aria-orientation', 'vertical'); f.setAttribute('aria-label', 'Page width'); f.setAttribute('aria-valuemin', '30'); f.setAttribute('aria-valuemax', '70'); f.title = 'Drag to make a page wider. Double-click to reset.';
+  function set(v, keep){
+    split = Math.min(.7, Math.max(.3, v)); stage.style.setProperty('--fold', split); stage.style.setProperty('--split', split * 100 + '%'); f.setAttribute('aria-valuenow', Math.round(split * 100));
+    if(keep){ try{ localStorage.setItem(SPLIT, split.toFixed(3)); }catch(e){} }
+    if(!raf) raf = requestAnimationFrame(function(){ raf = 0; window.dispatchEvent(new Event('resize')); });
+  }
+  f.addEventListener('pointerdown', function(e){ if(e.button) return; var cs = getComputedStyle(stage), b = stage.getBoundingClientRect(); left = b.left + parseFloat(cs.paddingLeft); wide = b.width - 2 * parseFloat(cs.paddingLeft); f.setPointerCapture(e.pointerId); f.classList.add('on'); document.body.classList.add('xdrag'); e.preventDefault(); });
+  f.addEventListener('pointermove', function(e){ if(f.classList.contains('on')) set((e.clientX - left) / wide); });
+  function end(){ if(!f.classList.contains('on')) return; f.classList.remove('on'); document.body.classList.remove('xdrag'); set(split, true); }
+  f.addEventListener('pointerup', end); f.addEventListener('pointercancel', end); f.addEventListener('lostpointercapture', end);
+  f.addEventListener('dblclick', function(){ set(.5, true); });
+  f.addEventListener('keydown', function(e){ var d = e.key === 'ArrowRight' ? .02 : e.key === 'ArrowLeft' ? -.02 : 0; if(!d) return; e.preventDefault(); set(split + d, true); });
+  stage.appendChild(f); set(split);
+}
+
 /* Text and questions: two panes that scroll on their own; on a phone, a switch shows one of them. */
 function Panes(stage, names){
   stage.textContent = ''; stage.classList.add('two');
@@ -85,7 +105,7 @@ function Panes(stage, names){
   a.tabIndex = b.tabIndex = -1; a.setAttribute('aria-label', names[0]); b.setAttribute('aria-label', names[1]);
   names.forEach(function(n, i){ var x = btn('xsw', n); x.addEventListener('click', function(){ show(i); }); bs.push(x); sw.appendChild(x); });
   function show(i){ stage.dataset.pane = i; bs.forEach(function(x, j){ x.setAttribute('aria-pressed', j === i ? 'true' : 'false'); }); }
-  stage.appendChild(sw); stage.appendChild(a); stage.appendChild(b); show(0);
+  stage.appendChild(sw); stage.appendChild(a); stage.appendChild(b); Fold(stage); show(0);
   return {text: a, qs: b, show: show, sw: sw, names: bs};
 }
 
@@ -258,7 +278,7 @@ function uoe(o){
       if(!one){ var l = el('div', 'ucol'), r = el('div', 'ucol2'), op = sh.querySelector('.opts'), ex = sh.querySelector('.exps'); while(sh.firstChild) l.appendChild(sh.firstChild); r.appendChild(op); r.appendChild(ex); sh.appendChild(l); sh.appendChild(r);
         p.items.forEach(function(it){ var s = g(it.q); s.setAttribute('role', 'button'); s.tabIndex = 0; function tap(){ pick(it); } s.addEventListener('click', tap); s.addEventListener('keydown', function(e){ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); tap(); } }); }); }
     }
-    stage.textContent = ''; stage.classList.add(one ? 'one' : 'uone'); if(one){ var pg = el('div', 'xpage'); pg.appendChild(sh); stage.appendChild(pg); } else stage.appendChild(sh);
+    stage.textContent = ''; stage.classList.add(one ? 'one' : 'uone'); if(one){ var pg = el('div', 'xpage'); pg.appendChild(sh); stage.appendChild(pg); } else { stage.appendChild(sh); Fold(stage); }
     var scroller = one ? pg : phone.matches ? stage : null;
     window.dispatchEvent(new Event('resize'));
     function pick(it){
