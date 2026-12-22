@@ -169,6 +169,7 @@ details p{margin-top:8px;color:var(--soft);max-width:var(--read)}
 .mist .ctx{font:400 1.05rem/2 "Helvetica Neue",Helvetica,Arial,sans-serif}
 .mist .ctx input{font:600 1rem/1.25 "Helvetica Neue",Helvetica,Arial,sans-serif;border:0;border-bottom:2px dotted var(--ink);background:transparent;width:8em;text-align:center;padding:0 4px 2px;color:var(--ink)}
 .mist .ctx input:focus{outline:none;background:var(--sky-light);border-bottom:2px solid var(--sky)}
+.mist .rctx{line-height:1.5;font-weight:600}
 .mist .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .mist .was{font-size:.9rem;color:var(--coral-text)}
 .mist .fix{font-size:.95rem;color:var(--sea-d)}
@@ -610,7 +611,7 @@ body{overflow-x:clip}
   .top .logo{font-size:1.02rem}
   .sectab{padding:12px 11px 10px;font-size:.9rem}
 }
-@media (max-width:440px){.hide-xs{display:none}.app-nav a::first-letter{text-transform:uppercase}.dash .lvtab .nm{display:none}.dash .lvtab{justify-content:center;text-align:center;grid-template-columns:1fr}}
+@media (max-width:440px){.hide-xs{display:none}.app-nav{gap:8px}.ncount{margin-left:3px;padding:0 4px}.app-nav a::first-letter{text-transform:uppercase}.dash .lvtab .nm{display:none}.dash .lvtab{justify-content:center;text-align:center;grid-template-columns:1fr}}
 .sectabs{mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
 .sectabs.at-end{mask-image:none;-webkit-mask-image:none}
 

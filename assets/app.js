@@ -775,8 +775,8 @@ function mistakesPage(user){
       var rows = [];
       ms.forEach(function(m){
         var paper = papers[m.paper_id]; if(!paper) return;
-        var t = paper.tests[0], p = t[m.part], it = p && p.items.find(function(x){ return x.q === m.q; }); if(!it) return;
-        rows.push({m: m, t: t, p: p, it: it, level: packOf(m.paper_id), topic: topicOf(m.part, it), done: false});
+        var rd = kindOf(m.paper_id) === 'reading', t = rd ? paper : (paper.tests || [])[0], p = t && t[m.part], it = p && p.items && p.items.find(function(x){ return x.q === m.q; }); if(!it) return;
+        rows.push({m: m, t: t, p: p, it: it, rd: rd, level: packOf(m.paper_id), topic: rd ? (RTYPE[p.type] || 'Reading') : topicOf(m.part, it), done: false});
       });
       var want = (qs('level') || '').toLowerCase();
       var F = {level: rows.some(function(r){ return r.level === want; }) ? want : 'all', part: 'all', topic: 'all'};
@@ -809,7 +809,7 @@ function mistakesPage(user){
         var row = el('div', 'cta');
         top.forEach(function(k){
           var bits = k.split('|');
-          row.appendChild(chip(bits[1] + ' · ' + bits[0].replace('part', 'Part '), c[k], F.topic === k, function(){ F.topic = F.topic === k ? 'all' : k; draw(); }));
+          row.appendChild(chip(bits[1] + ' · ' + partLabel(bits[0]), c[k], F.topic === k, function(){ F.topic = F.topic === k ? 'all' : k; draw(); }));
         });
         weak.appendChild(row);
       }
@@ -824,9 +824,10 @@ function mistakesPage(user){
         }
         var g2 = el('div', 'cta'); g2.setAttribute('role', 'group'); g2.setAttribute('aria-label', 'Part');
         g2.appendChild(chip('All parts', left().filter(function(r){ return match(r, 'part'); }).length, F.part === 'all', function(){ F.part = 'all'; draw(); }));
-        PKS.forEach(function(pk, j){
+        var mixed = left().some(function(r){ return r.rd; });
+        PKS.concat(RPARTS).forEach(function(pk){
           var n = left().filter(function(r){ return r.m.part === pk && match(r, 'part'); }).length; if(!n && F.part !== pk) return;
-          g2.appendChild(chip('Part ' + (j + 1), n, F.part === pk, function(){ F.part = pk; draw(); }));
+          g2.appendChild(chip(mixed ? partLabel(pk) : 'Part ' + pk.slice(4), n, F.part === pk, function(){ F.part = pk; draw(); }));
         });
         filt.appendChild(g2);
       }
@@ -835,13 +836,37 @@ function mistakesPage(user){
         list.innerHTML = ''; var shown = 0;
         rows.forEach(function(r){
           if(!match(r)) return;
-          list.appendChild(card(r.m, r.t, r.p, r.it, function(){ r.done = true; summary(); })); shown++;
+          list.appendChild(r.rd ? rcard(r.m, r.t, r.p, r.it) : card(r.m, r.t, r.p, r.it, function(){ r.done = true; summary(); })); shown++;
         });
         if(!shown) list.appendChild(el('p', 'empty', left().length ? 'Nothing here. Try another filter.' : 'All fixed. Nothing left to review.'));
       }
       draw();
     });
   }).catch(function(e){ list.innerHTML = ''; list.appendChild(el('p', 'msg err', 'Your mistakes could not be loaded. Check your connection and refresh.')); console.error(e); });
+}
+/* Parts 1 to 4 are Use of English, 5 to 8 are Reading. */
+function partLabel(pk){ return (RPARTS.indexOf(pk) >= 0 ? 'Reading Part ' : 'Use of English Part ') + pk.slice(4); }
+/* A reading mistake needs the whole text, so the card shows the question and sends you back to that part of the paper.
+   Getting it right there takes it off the list. */
+function rcard(m, D, p, it){
+  var pack = packOf(m.paper_id), n = m.part.slice(4), box = el('div', 'mist');
+  box.appendChild(el('div', 'meta', pack.toUpperCase() + ' ' + (D.name || 'Reading paper') + ' · Part ' + n + ' · question ' + it.q + (p.title ? ' · ' + p.title : '')));
+  var ctx = el('div', 'ctx rctx'), given = m.given || '';
+  if(p.type === 'mc'){ ctx.appendChild(document.createTextNode(it.stem)); given = given && it.options[given] ? given + ', ' + it.options[given] : given; }
+  else if(p.type === 'gapped') ctx.appendChild(document.createTextNode('Gap ' + it.q + ' in the text. Which ' + (pack === 'b2' ? 'sentence' : 'paragraph') + ' fits?'));
+  else ctx.appendChild(document.createTextNode(p.lead + ' ' + it.statement));
+  box.appendChild(ctx);
+  box.appendChild(el('p', 'was', 'You chose: ' + (given || '(blank)')));
+  var fb = el('p', 'was'); fb.hidden = true;
+  var row = el('div', 'row'), go = el('a', 'btn small main', 'Try Part ' + n + ' again'), show = el('button', 'btn small', 'Show answer'); show.type = 'button';
+  go.href = readingHref(m.paper_id) + '&part=' + m.part;
+  show.addEventListener('click', function(){
+    fb.hidden = false;
+    var ans = it.answer + (p.type === 'mc' ? ', ' + it.options[it.answer] : (p.type === 'gapped' ? '' : (function(){ var s = (p.sections || []).find(function(x){ return x.label === it.answer; }); return s && s.name ? ', ' + s.name : ''; })()));
+    fb.textContent = 'Answer: ' + ans + '. ' + (it.explain ? it.explain.replace(/\*\*/g, '') : '');
+  });
+  row.appendChild(go); row.appendChild(show); box.appendChild(row); box.appendChild(fb);
+  return box;
 }
 function card(m, t, p, it, onFixed){
   var pk = m.part, box = el('div', 'mist');
@@ -1677,9 +1702,9 @@ function rPart(D, pk, pack, st, opts){
   var acts = el('div', 'wacts'), go = el('button', 'btn main', 'Check Part ' + n), again = el('button', 'btn', 'Try this part again'), score = el('p', 'rscore'); go.type = again.type = 'button'; again.hidden = true; score.setAttribute('role', 'status');
   acts.appendChild(go); acts.appendChild(again); if(!review){ sh.appendChild(acts); sh.appendChild(score); }
   function show(){
-    checked = true; var sc = 0, max = p.items.length * marks, any = false, evs = [];
+    checked = true; var sc = 0, max = p.items.length * marks, any = false, evs = [], mk = [];
     p.items.forEach(function(it){
-      var r = rows[it.q], given = st.a[it.q] || '', ok = given === it.answer; if(given) any = true; if(ok) sc += marks;
+      var r = rows[it.q], given = st.a[it.q] || '', ok = given === it.answer; if(given){ any = true; mk.push({q: it.q, ok: ok, given: given, part: pk}); } if(ok) sc += marks;
       r.box.classList.add(ok ? 'ok' : 'bad');
       r.fb.hidden = false; r.fb.textContent = ''; r.fb.className = 'rfb ' + (ok ? 'ok' : 'bad');
       var top = el('p', 'rverdict'); top.appendChild(el('b', null, (p.type === 'gapped' ? it.q + ': ' : '') + (ok ? 'Correct' : (given ? 'Not quite' : 'Not answered')) + '. '));
@@ -1692,7 +1717,7 @@ function rPart(D, pk, pack, st, opts){
     redraw(evs);
     inputs.forEach(function(c){ c.disabled = true; });
     go.hidden = true; again.hidden = false; score.textContent = 'You scored ' + sc + ' out of ' + max + '.';
-    return {score: sc, max: max, any: any};
+    return {score: sc, max: max, any: any, marks: mk};
   }
   go.addEventListener('click', function(){ var r = show(); opts.checked(pk, r); score.scrollIntoView({block: 'nearest'}); });
   again.addEventListener('click', function(){
@@ -1716,10 +1741,11 @@ function readingPage(user){
     var KEY = 'jpx-rd-' + id, st = LS.get(KEY, {}); st.a = st.a || {}; st.done = st.done || {};
     var opts = {save: function(){ LS.set(KEY, st); }, checked: function(k, res){
       st.done[k] = {score: res.score, max: res.max}; LS.set(KEY, st);
-      if(res.any) DB.saveAttempt({paper_id: id, part: k, score: res.score, max: res.max});
+      if(res.any){ DB.saveAttempt({paper_id: id, part: k, score: res.score, max: res.max}); DB.saveMarks(id, res.marks); }
     }};
     var panels = parts.map(function(k){ var w = el('div'); w.appendChild(rPart(D, k, pack, st, opts).el); return w; });
-    root.appendChild(tabset(parts.map(function(k){ return 'Part ' + k.slice(4); }), panels, 'Parts of the paper'));
+    var tabs = tabset(parts.map(function(k){ return 'Part ' + k.slice(4); }), panels, 'Parts of the paper'), at = parts.indexOf(qs('part'));
+    root.appendChild(tabs); if(at > 0) tabs.show(at);
   }).catch(function(e){
     console.error(e);
     gate.textContent = 'This paper is part of a pack your account does not have yet. ';
