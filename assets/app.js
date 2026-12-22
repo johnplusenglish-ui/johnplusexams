@@ -1579,10 +1579,11 @@ function rRubric(p, pack){
   var it = p.items, f = it[0].q, l = it[it.length - 1].q, intro = stop(p.intro), ks = Object.keys(p.options || {}), secs = p.sections || [];
   if(p.type === 'mc') return intro + ' For questions ' + f + ' to ' + l + ', choose the answer (A, B, C or D) which you think fits best according to the text.';
   if(p.type === 'gapped'){
-    var unit = pack === 'b2' ? 'sentence' : 'paragraph';
-    return intro + ' ' + (RNUM[it.length] || it.length) + ' ' + unit + 's have been removed from the text. Choose from the ' + unit + 's ' + ks[0] + ' to ' + ks[ks.length - 1] + ' the one which fits each gap (' + f + ' to ' + l + '). There is one extra ' + unit + ' which you do not need to use.';
+    var unit = pack === 'b2' ? 'sentence' : 'paragraph', lo = (p.intro || '').toLowerCase(), src = lo.indexOf('article') >= 0 ? 'article' : lo.indexOf('extract') >= 0 ? 'extract' : 'text';
+    return intro + ' ' + (RNUM[it.length] || it.length) + ' ' + unit + 's have been removed from the ' + src + '. Choose from the ' + unit + 's ' + ks[0] + ' to ' + ks[ks.length - 1] + ' the one which fits each gap (' + f + ' to ' + l + '). There is one extra ' + unit + ' which you do not need to use.';
   }
-  var m = /^Which (\w+)/i.exec(p.lead || ''), noun = m ? (m[1].toLowerCase() === 'person' ? 'people' : m[1].toLowerCase() + 's') : 'sections';
+  /* same wording as the PDFs: texts for cross-text, people when the lead is Which person, otherwise sections */
+  var noun = p.type === 'cross' ? 'texts' : /person$/i.test((p.lead || '').trim()) ? 'people' : 'sections';
   return intro + ' For questions ' + f + ' to ' + l + ', choose from the ' + noun + ' (A to ' + secs[secs.length - 1].label + '). The ' + noun + ' may be chosen more than once.';
 }
 /* Paragraphs of a text. evs marks the words that give an answer ({s: words, q: 31}); gap(q) builds the slot for {{q}}. */
