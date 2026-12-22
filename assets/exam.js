@@ -67,7 +67,7 @@ function Foot(F, o){
   }
   /* host is where the mark goes: the top of the questions page. */
   function done(res, key, host, first){
-    acts.textContent = ''; var old = F.stage.querySelector('.xres'); if(old) old.remove();
+    acts.textContent = ''; var old = F.stage.querySelector('.xres'); if(old){ if(old === first) first = old.nextSibling; old.remove(); }
     var r = el('div', 'xres'), s = el('p'); s.setAttribute('role', 'status'); s.appendChild(document.createTextNode('You scored ')); s.appendChild(el('b', null, String(res.score))); s.appendChild(document.createTextNode(' out of ' + res.max)); r.appendChild(s);
     var ag = btn('xbtn', 'Try again'); ag.addEventListener('click', o.again); r.appendChild(ag); host.insertBefore(r, first || null);
     var nx = F.after(key), n = nx ? btn('xbtn main', 'Next: Part ' + nx.label) : el('a', 'xbtn main', F.finish ? F.finish.label : 'Finish');
