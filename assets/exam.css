@@ -271,3 +271,25 @@ body.xdrag{cursor:col-resize;user-select:none;-webkit-user-select:none}
 .xapp .wcompare .muted{margin:0 0 14px;color:var(--s)}
 .xapp .sqs,.xapp .spart-body,.xapp .sanswers{font-family:var(--sans)}
 .xapp .spart-body>.sblock:first-child h3,.xapp .spart-body>h3:first-child{border-top:0;padding-top:0;margin-top:0}
+
+/* ---------- Level colours: green for B2 First, blue for C1 Advanced, purple for C2 Proficiency ---------- */
+:root,.x{--lvl:#1D5FD1;--lvt:#EAF1FD}
+[data-lv=b2]{--lvl:#0B6E4F;--lvt:#E6F2EE}
+[data-lv=c2]{--lvl:#6B3FA0;--lvt:#F1EBF8}
+body.x{--b:var(--lvl);--bl:var(--lvt)}
+.xbar{background:var(--lvl);border-bottom-color:var(--lvl);color:#fff}
+.xbar :focus-visible{outline-color:#fff}
+.xback{border-color:#fff;color:#fff}.xback:hover,.xclock:hover,.xbar .xbtn:hover,.xtimer .btn:hover{background:rgba(255,255,255,.16)}
+.xname span,.xcl,.xtimer .muted,.xtimer .wstatus{color:rgba(255,255,255,.85)}
+.xclock,.xtimer .btn{background:transparent;border-color:#fff;color:#fff}
+.xclock.over .xct,.xtimer .wclock.over{color:#FFD9D5}
+.xbar .xbtn{background:transparent;border-color:#fff;color:#fff!important}
+.xbar .xbtn.main{background:#fff;color:var(--lvl)!important}.xbar .xbtn.main:hover{background:#fff;filter:brightness(.93)}
+.xbar .xbtn.sure{background:var(--c);border-color:#fff;color:#fff!important}
+.xbtn.main{background:var(--lvl);border-color:var(--lvl)}.xbtn.main:hover{background:var(--lvl);filter:brightness(.88)}
+.xnav{border-top:3px solid var(--lvl)}
+.xstage.two .xqs,.ucol2{background:var(--lvt)}.xstage.two .xqs:has(.wright){background:#fff}
+.xfb,.xlet{background:#fff}.xopt:hover,.xlet:hover,.xcard:hover,.x .opt:hover:not(:disabled){background:#fff}
+.x input:checked+.xloz,.xcard.mine .xloz,.x .opt[aria-pressed=true] b{background:var(--lvl);color:#fff}
+.xchip.cur{outline-color:var(--lvl)}
+@media (max-width:899px){.xsw[aria-pressed=true]{box-shadow:inset 0 -3px 0 var(--lvl)}.xp.on .xtab{box-shadow:inset 0 3px 0 var(--lvl)}.xnav{border-top-width:1px}.ucol2:not(:has(.xres)){background:#fff}}

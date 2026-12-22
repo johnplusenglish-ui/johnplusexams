@@ -718,3 +718,35 @@ body{overflow-x:clip}
   .ms.onecol tbody tr{grid-template-columns:32px minmax(0,1fr) 84px;align-items:center;padding:8px 0}.ms.onecol .t{grid-column:2;grid-row:1;padding:0 10px 0 0}
   .ms.onecol .c:nth-child(3){grid-column:3;grid-row:1;width:auto}.ms.onecol .c i::before{content:none}.ms.onecol .tot{display:none}
 }
+
+/* ---------- Level colours: green for B2 First, blue for C1 Advanced, purple for C2 Proficiency ---------- */
+:root,.x{--lvl:#1D5FD1;--lvt:#EAF1FD}
+[data-lv=b2]{--lvl:#0B6E4F;--lvt:#E6F2EE}
+[data-lv=c2]{--lvl:#6B3FA0;--lvt:#F1EBF8}
+.btn.main{background:var(--lvl);border-color:var(--lvl)}.btn.main:hover{background:var(--lvl);filter:brightness(.88)}
+body[data-page="app-home"] main{padding-top:0}
+body[data-page="app-home"] .top{border-bottom-color:var(--line)}
+#signin{margin-top:40px!important}.dash>#noaccess{margin-top:28px}
+.lvband{background:var(--lvl);color:#fff;padding:22px 0 0;box-shadow:0 0 0 100vmax var(--lvl);clip-path:inset(0 -100vmax)}
+.lvband :focus-visible{outline-color:#fff}
+.lvtabs{margin:0;align-items:baseline;gap:2px 28px}
+.lvtab{color:rgba(255,255,255,.75);font-size:1.3rem}.lvtab:hover{color:#fff}
+.lvtab[aria-selected="true"]{color:#fff;font-size:clamp(1.7rem,4vw,2.2rem)}
+.sectabs{border-bottom:0;margin-top:12px;gap:2px}
+.sectab{color:#fff;border:0;margin:0;border-radius:4px 4px 0 0}.sectab:hover{background:rgba(255,255,255,.16)}
+.sectab.tool{color:rgba(255,255,255,.85)}
+.sectab[aria-selected="true"],.sectab.tool[aria-selected="true"]{background:#fff;color:var(--lvl);font-weight:700}
+.tnum[aria-current]{background:var(--lvl);border-color:var(--lvl);color:#fff;outline:0}.tnum[aria-current]:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.tcell b{background:var(--lvt);color:var(--lvl)}
+.next{background:var(--lvt)}
+.packs tr[data-lv] th::before{content:"";display:inline-block;width:12px;height:12px;margin-right:10px;background:var(--lvl)}
+.packs tr.all{--lvl:var(--ink)}
+@media (max-width:640px){
+  .lvband{padding-top:10px}
+  .lvtab{font-size:1.25rem;border-bottom:0!important;flex:0 1 auto}.lvtabs{justify-content:flex-start;gap:0 26px}
+  .lvtab[aria-selected="true"]{font-size:1.9rem}
+  .sectabs{display:flex;flex-wrap:wrap;gap:6px;border:0;background:none;margin-top:8px;padding-bottom:14px}
+  .sectab,.sectab.tool.first,.sectab:nth-child(n+3){flex:1 1 auto;grid-column:auto;background:rgba(255,255,255,.16);color:#fff!important;border-radius:4px;padding:9px 12px}
+  .sectab[aria-selected="true"],.sectab.tool.first[aria-selected="true"]{background:#fff!important;color:var(--lvl)!important}
+  .ms .c i::before{background:var(--lvt);color:var(--lvl)}
+}

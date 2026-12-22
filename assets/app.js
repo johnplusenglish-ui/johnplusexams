@@ -671,7 +671,7 @@ function home(user){
       function show(pack, sec, focus){
         var ks = keys(pack), tm = /^test(\d+)$/.exec(sec || ''), pm = /^part([uws]\d)$/.exec(sec || ''), tn = tm ? Number(tm[1]) : pm ? pm[1] : 0; if(tm) sec = 'tests'; if(pm) sec = 'parts';
         if(!ks.some(function(x){ return x[0] === sec; })) sec = ks.length ? ks[0][0] : '';
-        cur = {pack: pack, sec: sec};
+        cur = {pack: pack, sec: sec}; document.body.setAttribute('data-lv', pack);
         owned.forEach(function(p){ btns[p].setAttribute('aria-selected', p === pack ? 'true' : 'false'); btns[p].tabIndex = p === pack ? 0 : -1; });
         stabs.textContent = '';
         var sb2 = ks.map(function(x, i){
@@ -1940,6 +1940,8 @@ function appNav(user){
 
 /* ---------- boot ---------- */
 function boot(){
+  /* each exam has its own colour: green for B2, blue for C1, purple for C2 */
+  var lv0 = packOf(qs('id') || ''); if(PACKS[lv0]) document.body.setAttribute('data-lv', lv0);
   /* On the real site, no connection to the account means a script did not load: say so, never fall back to the demo. */
   if(!LOCAL && !LIVE){
     var mn = document.querySelector('main'), bx = el('div', 'sheet loadfail'), rb = el('button', 'btn main', 'Refresh the page'); rb.type = 'button';
