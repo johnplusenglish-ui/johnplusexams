@@ -240,3 +240,4 @@ body.x>*:not(.xapp):not(.xsheetw):not(script){display:none!important}
 .xstage .p-part4>.q:first-of-type{margin-bottom:26px;padding-bottom:22px;border-bottom:1px solid var(--k)}
 .xapp .wcompare .muted{margin:0 0 14px;color:var(--s)}
 .xapp .sqs,.xapp .spart-body,.xapp .sanswers{font-family:var(--sans)}
+.xapp .spart-body>.sblock:first-child h3,.xapp .spart-body>h3:first-child{border-top:0;padding-top:0;margin-top:0}
