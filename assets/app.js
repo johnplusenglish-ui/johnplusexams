@@ -600,7 +600,7 @@ function reader(user){
       });
       DB.saveMarks(id, rows);
     });
-    var s = document.createElement('script'); s.src = '/assets/paper-engine.js?v=9a21da40'; document.body.appendChild(s);
+    var s = document.createElement('script'); s.src = '/assets/paper-engine.js?v=9a21da40'; s.onload = function(){ if(window.Exam) Exam.uoe({id: id, back: backTo(packOf(id), 'uoe'), name: (data.tests[0] && data.tests[0].name) || 'Use of English', level: (pk.name || '').split(' \u00b7 ')[0]}); }; document.body.appendChild(s);
   }).catch(function(){
     gate.innerHTML = '';
     gate.appendChild(document.createTextNode('This paper is part of a pack your account does not have yet. '));
@@ -1743,9 +1743,13 @@ function readingPage(user){
       st.done[k] = {score: res.score, max: res.max}; LS.set(KEY, st);
       if(res.any){ DB.saveAttempt({paper_id: id, part: k, score: res.score, max: res.max}); DB.saveMarks(id, res.marks); }
     }};
-    var panels = parts.map(function(k){ var w = el('div'); w.appendChild(rPart(D, k, pack, st, opts).el); return w; });
-    var tabs = tabset(parts.map(function(k){ return 'Part ' + k.slice(4); }), panels, 'Parts of the paper'), at = parts.indexOf(qs('part'));
-    root.appendChild(tabs); if(at > 0) tabs.show(at);
+    if(!window.Exam){ /* exam.js did not load: the plain version still works */
+      var panels = parts.map(function(k){ var w = el('div'); w.appendChild(rPart(D, k, pack, st, opts).el); return w; });
+      var tabs = tabset(parts.map(function(k){ return 'Part ' + k.slice(4); }), panels, 'Parts of the paper'), at = parts.indexOf(qs('part'));
+      root.appendChild(tabs); if(at > 0) tabs.show(at); return;
+    }
+    Exam.reading({data: D, id: id, pack: pack, parts: parts, state: st, part: qs('part'), back: backTo(pack, 'reading'), name: D.name || 'Reading paper', level: (pk.name || '').split(' \u00b7 ')[0],
+      types: RTYPE, rubric: function(p){ return rRubric(p, pack); }, paras: rParas, save: opts.save, checked: opts.checked});
   }).catch(function(e){
     console.error(e);
     gate.textContent = 'This paper is part of a pack your account does not have yet. ';
@@ -1787,10 +1791,13 @@ function readingSection(pack, list, bp){
   list.forEach(function(p, i){
     var a = el('a', 'pcard'); a.href = readingHref(p.id);
     var got = parts.map(function(k){ return bp[p.id + '|' + k]; }).filter(Boolean), sc = 0, mx = 0; got.forEach(function(x){ sc += x.score; mx += x.max; });
-    var top = el('span', 'ptop'); top.appendChild(el('span', 'eyebrow', 'Reading paper ' + (i + 1)));
+    var top = el('span', 'ptop'); top.appendChild(el('span', 'eyebrow', 'Paper ' + (i + 1)));
     if(got.length === parts.length){ done++; top.appendChild(el('span', 'chip done', sc + '/' + mx)); }
     else if(got.length) top.appendChild(el('span', 'chip some', got.length + ' of ' + parts.length + ' parts'));
-    a.appendChild(top); a.appendChild(el('span', 't', p.title)); a.appendChild(el('span', 'topics', p.topics || '')); cards.appendChild(a);
+    a.appendChild(top); a.appendChild(el('span', 't', p.title)); a.appendChild(el('span', 'topics', p.topics || ''));
+    var bars = el('div', 'bars4'); bars.style.gridTemplateColumns = 'repeat(' + parts.length + ',minmax(0,1fr))';
+    parts.forEach(function(k){ var x = bp[p.id + '|' + k], w = el('div', 'bar4'), i2 = el('i'), bb = el('b'); w.appendChild(el('span', null, 'Part ' + k.slice(4))); w.appendChild(el('span', 'sc', x ? x.score + '/' + x.max : '\u00a0')); bb.style.width = x ? (100 * x.score / x.max) + '%' : '0'; i2.appendChild(bb); w.appendChild(i2); bars.appendChild(w); });
+    a.appendChild(bars); cards.appendChild(a);
   });
   sec.appendChild(secHead('Reading', done + ' of ' + list.length + ' finished'));
   sec.appendChild(el('p', 'muted', 'Full reading papers with the text beside the questions. Check a part and you get your score, an explanation for every answer and the place in the text that gives it.'));

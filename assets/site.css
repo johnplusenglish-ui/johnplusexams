@@ -417,7 +417,7 @@ body{overflow-x:clip}
 .wtab[aria-selected="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
 .wtab:focus-visible,.wopt:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
 .wgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(18px,3vw,28px);align-items:start}
-@media (min-width:980px){.wgrid{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}.wgrid .wleft{position:sticky;top:76px;max-height:calc(100vh - 96px);overflow:auto}}
+@media (min-width:980px){.wgrid{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}.wgrid{align-items:start}}
 .wleft h2,.wright h2,.wpick h2,.wafter h2,.wreview h2{font-size:1.25rem;margin:0 0 12px}
 .wtask{display:flex;flex-direction:column;gap:12px;max-width:var(--read);line-height:1.6}
 .wtask p{margin:0}
@@ -682,3 +682,6 @@ body{overflow-x:clip}
   .rgrid{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start}
   .rqs{position:sticky;top:76px;max-height:calc(100vh - 96px);overflow:auto;padding:2px 6px 2px 2px}
 }
+
+/* Lists on My papers: the cards never touch the line above them */
+#lvpanel section>.muted + .paperlist{margin-top:18px}

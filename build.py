@@ -152,6 +152,7 @@ def build_reader():
     page = page.replace("</style>", ".jpx-bar{display:flex;justify-content:space-between;gap:12px;margin:0 0 14px;font-size:.95rem}.jpx-bar a{color:var(--ink);text-decoration:none;font-weight:600}.jpx-bar a:hover{color:var(--sky)}"
                         ".jpx-gate{background:#fff;border-radius:6px;padding:28px;text-align:center;color:var(--soft)}.jpx-gate:empty{display:none}.jpx-gate a{color:var(--sky)}\n</style>", 1)
     page = page.replace('<meta name="viewport"', '<link rel="icon" href="/favicon.svg" type="image/svg+xml">\n<meta name="robots" content="noindex">\n<meta name="viewport"', 1)
+    page = page.replace("</head>", '<style>%s</style>\n<link rel="stylesheet" href="/assets/exam.css">\n<script src="/assets/exam.js"></script>\n</head>' % FONTS, 1)
     for bad in ("—", "–"):
         assert bad not in page + engine
     open(os.path.join(ROOT, "app/paper.html"), "w", encoding="utf-8").write(page)
@@ -179,7 +180,7 @@ def stamp():
     """Stamp site.css and app.js with a version in every built page, so a change reaches visitors at once
     and a page never pairs new code with old styles."""
     ver = {}
-    for a in ("site.css", "app.js"):
+    for a in ("site.css", "app.js", "exam.css", "exam.js"):
         ver[a] = hashlib.md5(open(os.path.join(ROOT, "assets", a), "rb").read()).hexdigest()[:8]
     pages = glob.glob(os.path.join(ROOT, "*.html")) + glob.glob(os.path.join(ROOT, "*", "*.html")) + glob.glob(os.path.join(ROOT, "*", "*", "*.html"))
     n = 0
