@@ -13,10 +13,29 @@ function into(pane, node, block){
   pane.scrollTo({top: pane.scrollTop + b.top - a.top - off, behavior: calm() ? 'auto' : 'smooth'});
 }
 
+/* The exam timer: one button that starts, pauses and carries on. It counts down from the paper's own time and is remembered. */
+function Clock(minutes, key){
+  var b = btn('xclock'), t = el('span', 'xct'), l = el('span', 'xcl'), left = minutes * 60, run = 0, end = 0;
+  try{ var v = parseInt(localStorage.getItem(key), 10); if(!isNaN(v)) left = v; }catch(e){}
+  b.appendChild(t); b.appendChild(l);
+  function paint(){
+    var a = Math.abs(left), m = Math.floor(a / 60) + ':' + ('0' + a % 60).slice(-2), fresh = left === minutes * 60;
+    t.textContent = left < 0 ? '+' + m : m; l.textContent = run ? 'Pause' : fresh ? 'Start timer' : 'Carry on'; b.classList.toggle('over', left < 0);
+    b.setAttribute('aria-label', (run ? 'Pause the timer' : fresh ? 'Start the timer' : 'Carry on with the timer') + ', ' + (left < 0 ? Math.ceil(a / 60) + ' minutes over' : Math.ceil(a / 60) + ' minutes left'));
+  }
+  function keep(){ try{ localStorage.setItem(key, String(left)); }catch(e){} }
+  b.addEventListener('click', function(){
+    if(run){ clearInterval(run); run = 0; keep(); paint(); return; }
+    end = Date.now() + left * 1000; run = setInterval(function(){ left = Math.round((end - Date.now()) / 1000); if(left % 5 === 0) keep(); paint(); }, 1000); paint();
+  });
+  window.addEventListener('pagehide', function(){ if(run) keep(); });
+  paint(); return b;
+}
+
 /* parts: [{key, label, total}]. The caller fills the stage for a part and tells the frame what is answered. */
 function Frame(o){
   var app = el('div', 'xapp'), bar = el('header', 'xbar'), stage = el('main', 'xstage'), foot = el('div', 'xfoot'), nav = el('nav', 'xnav'), now = null, tabs = {};
-  stage.id = 'xmain'; nav.setAttribute('aria-label', 'Parts and questions');
+  stage.id = 'xmain'; nav.setAttribute('aria-label', 'Parts and questions'); if(o.parts.length > 5) nav.classList.add('many');
   var bl = o.backLabel || 'My papers', back = el('a', 'xback'); back.href = o.back; back.setAttribute('aria-label', 'Back to ' + bl); back.appendChild(el('span', 'xarrow', '\u2190')); back.appendChild(el('span', 'xbt', bl));
   var nm = el('div', 'xname'); nm.appendChild(el('b', null, o.name)); nm.appendChild(el('span', null, o.level));
   o.parts.forEach(function(p){
@@ -24,7 +43,7 @@ function Frame(o){
     var c = el('span', 'xtc'); b.appendChild(c); g.appendChild(b); nav.appendChild(g); tabs[p.key] = {b: b, c: c, p: p, g: g};
     b.addEventListener('click', function(){ open(p.key); });
   });
-  bar.appendChild(back); bar.appendChild(nm); bar.appendChild(foot);
+  bar.appendChild(back); bar.appendChild(nm); if(o.minutes) bar.appendChild(Clock(o.minutes, o.timeKey)); bar.appendChild(foot);
   app.appendChild(bar); app.appendChild(stage); app.appendChild(nav);
   document.body.classList.add('x'); document.body.appendChild(app);
   function open(k){
@@ -67,9 +86,9 @@ function Foot(F, o){
   }
   /* host is where the mark goes: the top of the questions page. */
   function done(res, key, host, first){
-    acts.textContent = ''; var old = F.stage.querySelector('.xres'); if(old) old.remove();
+    acts.textContent = ''; var old = F.stage.querySelector('.xres'); if(old){ if(old === first) first = old.nextSibling; old.remove(); }
     var r = el('div', 'xres'), s = el('p'); s.setAttribute('role', 'status'); s.appendChild(document.createTextNode('You scored ')); s.appendChild(el('b', null, String(res.score))); s.appendChild(document.createTextNode(' out of ' + res.max)); r.appendChild(s);
-    var ag = btn('xbtn', 'Try again'); ag.addEventListener('click', o.again); r.appendChild(ag); host.insertBefore(r, first || null);
+    var ag = btn('xbtn', 'Try again'); ag.addEventListener('click', o.again); r.appendChild(ag); var wh = F.whole && F.whole(); if(wh) r.appendChild(el('p', 'xwhole', wh)); host.insertBefore(r, first || null);
     var nx = F.after(key), n = nx ? btn('xbtn main', 'Next: Part ' + nx.label) : el('a', 'xbtn main', F.finish ? F.finish.label : 'Finish');
     if(nx) n.addEventListener('click', function(){ F.open(nx.key); }); else n.href = F.finish ? F.finish.href : F.back;
     acts.appendChild(n);
@@ -136,9 +155,9 @@ function around(text, q){
 function strong(box, s){ String(s).split(/(\d+ to \d+|\b[A-H] to [A-H]\b|A, B, C or D)/).forEach(function(x, i){ if(x) box.appendChild(i % 2 ? el('b', null, x) : document.createTextNode(x)); }); return box; }
 
 /* ---------- a reading paper ---------- */
-function reading(o){
+function reading(o, F0){
   var D = o.data, st = o.state, keys = o.parts, id = o.id;
-  var F = Frame({back: o.back, name: o.name, level: o.level, show: show, parts: keys.map(function(k){ return {key: k, label: k.slice(4), total: D[k].items.length}; })});
+  var parts = keys.map(function(k){ return {key: k, label: k.slice(4), total: D[k].items.length}; }), F = F0 || Frame({back: o.back, name: o.name, level: o.level, show: show, parts: parts});
   function done(k){ return D[k].items.filter(function(it){ return st.a[it.q]; }).length; }
   keys.forEach(function(k){ F.count(k, done(k), st.done[k]); });
   function show(k, stage){
@@ -252,25 +271,29 @@ function reading(o){
     ft.sync(cur);
     B.addEventListener('focusin', function(e){ if(gapped) return; qs.forEach(function(q){ if(box[q] && box[q].contains(e.target)) here(q); }); });
   }
+  if(F0) return {keys: keys, show: show};
   F.open(keys.indexOf(o.part) >= 0 ? o.part : keys.indexOf(st.at) >= 0 ? st.at : keys[0]);
 }
 
 /* ---------- Use of English: the paper engine draws and marks the parts; this puts them in the same frame ---------- */
-function uoe(o){
+function uoe(o, F0){
   var paper = document.getElementById('paper'), t = window.__PAPER__.tests[0], keys = ['part1', 'part2', 'part3', 'part4'].filter(function(k){ return t[k]; }), results = {}, KEY = 'jpx-uoe-at-' + o.id;
   var sheets = {}; keys.forEach(function(k){ sheets[k] = paper.querySelector('.p-' + k); });
-  var F = Frame({back: o.back, backLabel: o.backLabel, finish: o.finish, name: o.name, level: o.level, show: show, parts: keys.map(function(k){ return {key: k, label: k.slice(4), total: t[k].items.length}; })});
+  var F = F0 || Frame({back: o.back, backLabel: o.backLabel, finish: o.finish, name: o.name, level: o.level, show: show, parts: keys.map(function(k){ return {key: k, label: k.slice(4), total: t[k].items.length}; })});
   function g(q){ return document.getElementById('g-' + q); }
   function has(k, q){ var x = g(q); return !!(x && (k === 'part1' ? x.textContent.trim() : x.value.trim())); }
   function n(k){ return t[k].items.filter(function(it){ return has(k, it.q); }).length; }
-  keys.forEach(function(k){ F.count(k, n(k), null); });
-  var ft = null, curq = null;
-  window.addEventListener('uoe:part-checked', function(e){ results[e.detail.pk] = {score: e.detail.sub, max: e.detail.max, marks: e.detail.marks}; });
+  var ft = null, curq = null, MK = 'jpx-uoe-done-' + o.id, was = {}; try{ was = JSON.parse(localStorage.getItem(MK)) || {}; }catch(e){}
+  function keepDone(){ var d = {}; keys.forEach(function(k){ if(results[k]) d[k] = 1; }); try{ localStorage.setItem(MK, JSON.stringify(d)); }catch(e){} }
+  window.addEventListener('uoe:part-checked', function(e){ results[e.detail.pk] = {score: e.detail.sub, max: e.detail.max, marks: e.detail.marks}; keepDone(); });
+  /* Parts already checked come back marked. quiet: this is not a new attempt, so nothing is scored or saved again. */
+  window.Exam.quiet = true; keys.forEach(function(k){ if(was[k] && n(k)) sheets[k].querySelector('.pcheck').click(); F.count(k, n(k), results[k] || null); }); window.Exam.quiet = false;
   F.stage.addEventListener('input', upd); F.stage.addEventListener('click', function(){ setTimeout(upd, 0); });
-  function upd(){ var k = F.at(); if(results[k] && !t[k].items.some(function(it){ return /\bm[012]\b/.test(g(it.q).className); })) delete results[k]; F.count(k, n(k), results[k]); if(ft) ft.sync(curq); }
+  function upd(){ var k = F.at(); if(!t[k]) return; if(results[k] && !t[k].items.some(function(it){ return /\bm[012]\b/.test(g(it.q).className); })){ delete results[k]; keepDone(); } F.count(k, n(k), results[k]); if(ft) ft.sync(curq); }
+  function park(){ keys.forEach(function(x){ paper.appendChild(sheets[x]); }); }
   function show(k, stage){
     try{ localStorage.setItem(KEY, k); }catch(e){}
-    keys.forEach(function(x){ paper.appendChild(sheets[x]); });
+    park();
     var p = t[k], sh = sheets[k], one = k !== 'part1', P = null; curq = null;
     if(!sh._split){
       sh._split = true; var h = sh.querySelector('.head h1, .head h2'); if(h){ h.textContent = 'Part ' + k.slice(4); }
@@ -293,14 +316,27 @@ function uoe(o){
       state: function(q){ var r = results[k]; if(r){ var i = p.items.map(function(it){ return it.q; }).indexOf(q), m = r.marks[i]; return m.full ? 'ok' : m.part ? 'half' : 'bad'; } return has(k, q) ? 'on' : ''; },
       go: function(q){ var x = g(q); curq = q; into(scroller || sh.querySelector('.ucol'), x); if(one && !results[k]) x.focus({preventScroll: true}); else if(!one) pick(p.items.filter(function(it){ return it.q === q; })[0]); ft.sync(q); },
       check: function(){ sh.querySelector('.pcheck').click(); marked(true); },
-      again: function(){ var or = sh.querySelector('.xres'); if(or) or.remove(); var c = sh.querySelector('.pclear'); c.click(); c.click(); delete results[k]; F.count(k, 0, null); F.open(k); }});
+      again: function(){ var or = sh.querySelector('.xres'); if(or) or.remove(); var c = sh.querySelector('.pclear'); c.click(); c.click(); delete results[k]; keepDone(); F.count(k, 0, null); F.open(k); }});
     function marked(fresh){ var x = document.getElementById('ex-' + k); if(x){ x.open = true; } F.count(k, n(k), results[k]); var c2 = sh.querySelector('.ucol2'), r1; ft.done(results[k], k, one ? sh : c2, one ? x : c2.firstChild); r1 = sh.querySelector('.xres'); ft.sync(); if(fresh) into(scroller || c2, r1, 'top'); }
     if(results[k]) marked(false); else ft.before();
     ft.sync(null);
     if(!sh._foc){ sh._foc = true; sh.addEventListener('focusin', function(e){ var m = /^g-(\d+)$/.exec(e.target.id || ''); if(m){ curq = Number(m[1]); ft.sync(curq); } }); }
   }
+  if(F0) return {keys: keys, show: show, park: park};
   var at = null; try{ at = localStorage.getItem(KEY); }catch(e){}
   F.open(keys.indexOf(at) >= 0 ? at : keys[0]);
 }
-window.Exam = {reading: reading, uoe: uoe, Frame: Frame, Panes: Panes, into: into};
+/* ---------- the full paper: Use of English and Reading together, as in the exam ---------- */
+function full(o){
+  var t = window.__PAPER__.tests[0], D = o.reading.data, KEY = 'jpx-full-at-' + o.id, run = {}, U, G;
+  var ps = ['part1', 'part2', 'part3', 'part4'].filter(function(k){ return t[k]; }).map(function(k){ return {key: k, label: k.slice(4), total: t[k].items.length}; })
+    .concat(o.reading.parts.map(function(k){ return {key: k, label: k.slice(4), total: D[k].items.length}; }));
+  var F = Frame({back: o.back, name: o.name, level: o.level, parts: ps, minutes: o.minutes, timeKey: 'jpx-time-' + o.id, show: function(k, stage, foot){ try{ localStorage.setItem(KEY, k); }catch(e){} U.park(); run[k](k, stage, foot); }});
+  F.whole = function(){ var b = o.best(), s = 0, m = 0; if(!ps.every(function(p){ return b[p.key]; })) return ''; ps.forEach(function(p){ s += b[p.key].score; m += b[p.key].max; }); return 'Whole paper: ' + s + ' out of ' + m + ', counting your best score for each part.'; };
+  U = uoe({id: o.id}, F); G = reading(o.reading, F);
+  U.keys.forEach(function(k){ run[k] = U.show; }); G.keys.forEach(function(k){ run[k] = G.show; });
+  var at = null; try{ at = localStorage.getItem(KEY); }catch(e){}
+  F.open(run[o.part] ? o.part : run[at] ? at : ps[0].key);
+}
+window.Exam = {reading: reading, uoe: uoe, full: full, Frame: Frame, Panes: Panes, into: into};
 })();

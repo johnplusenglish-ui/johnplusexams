@@ -146,23 +146,35 @@ function best(attempts){
 var PKS = ['part1', 'part2', 'part3', 'part4'];
 var PARTNAMES = {part1: 'Multiple-choice cloze', part2: 'Open cloze', part3: 'Word formation', part4: 'Key word transformations'};
 function pct(s, m){ return m ? Math.round(100 * s / m) : 0; }
-/* Everything My papers shows for one level, worked out from the best attempt at each part. */
-function summarise(pack, list, bp, all){
-  var S = {pack: pack, papers: [], done: 0, started: 0, score: 0, max: 0, parts: {}, open: 0, fixed: 0, openBy: {part1: 0, part2: 0, part3: 0, part4: 0}};
-  PKS.forEach(function(pk){ S.parts[pk] = {score: 0, max: 0, n: 0}; });
+/* Parts 5 and up are Reading. In the exam they are the same paper as Parts 1 to 4, so 'c1-01' and 'c1-r01' make full paper 1. */
+var RPARTS = ['part5', 'part6', 'part7', 'part8'];
+function rKeys(pack){ return pack === 'c1' ? RPARTS : RPARTS.slice(0, 3); }
+function partName(pack, pk){
+  if(PARTNAMES[pk]) return PARTNAMES[pk];
+  return (pack === 'c1' ? {part5: 'Multiple choice', part6: 'Cross-text multiple matching', part7: 'Gapped text', part8: 'Multiple matching'} : {part5: 'Multiple choice', part6: 'Gapped text', part7: 'Multiple matching'})[pk];
+}
+function readingOf(id){ return id.replace('-', '-r'); }
+function uoeOf(rid){ return rid.replace('-r', '-'); }
+var EXAMTIME = {b2: 75, c1: 90, c2: 90};
+/* Everything My papers shows for one level, worked out from the best attempt at each part. rlist is the level's reading papers. */
+function summarise(pack, list, bp, all, rlist){
+  var rd = {}; (rlist || []).forEach(function(r){ rd[r.id] = r; });
+  var S = {pack: pack, papers: [], done: 0, started: 0, score: 0, max: 0, parts: {}, open: 0, fixed: 0, openBy: {}, keys: PKS.concat(rlist && rlist.length ? rKeys(pack) : [])};
+  S.keys.forEach(function(pk){ S.parts[pk] = {score: 0, max: 0, n: 0}; S.openBy[pk] = 0; });
   list.forEach(function(p, i){
-    var P = {row: p, n: i + 1, score: 0, max: 0, nparts: 0, parts: {}};
-    PKS.forEach(function(pk){
-      var x = bp[p.id + '|' + pk]; if(!x) return;
+    var r = rd[readingOf(p.id)] || null, P = {row: p, reading: r, keys: PKS.concat(r ? rKeys(pack) : []), n: i + 1, score: 0, max: 0, nparts: 0, parts: {}};
+    P.keys.forEach(function(pk){
+      var x = bp[(RPARTS.indexOf(pk) >= 0 ? r.id : p.id) + '|' + pk]; if(!x) return;
       P.parts[pk] = x; P.score += x.score; P.max += x.max; P.nparts++;
       S.parts[pk].score += x.score; S.parts[pk].max += x.max; S.parts[pk].n++;
     });
+    P.full = P.nparts === P.keys.length;
     if(P.nparts){ S.started++; S.score += P.score; S.max += P.max; }
-    if(P.nparts === 4) S.done++;
+    if(P.full) S.done++;
     S.papers.push(P);
   });
   all.forEach(function(m){ if(packOf(m.paper_id) !== pack) return; if(m.resolved) S.fixed++; else { S.open++; if(S.openBy[m.part] != null) S.openBy[m.part]++; } });
-  var tried = PKS.filter(function(pk){ return S.parts[pk].n; });
+  var tried = S.keys.filter(function(pk){ return S.parts[pk].n; });
   S.weak = tried.length > 1 ? tried.slice().sort(function(x, y){ return S.parts[x].score / S.parts[x].max - S.parts[y].score / S.parts[y].max; })[0] : null;
   if(S.weak && pct(S.parts[S.weak].score, S.parts[S.weak].max) === 100) S.weak = null;
   return S;
@@ -212,7 +224,7 @@ function pgTop(S, fin, sc){
   l.appendChild(dl); top.appendChild(l);
   var c = el('div', 'pg-chart'), hd = el('div', 'pg-h'); hd.appendChild(el('h3', null, 'Score by paper')); hd.appendChild(el('span', null, 'Finished papers, best attempt')); c.appendChild(hd);
   var tr = el('div', 'pg-trend'); c.appendChild(tr); top.appendChild(c);
-  if(!fin.length){ tr.appendChild(el('p', 'pg-none', S.started ? 'Finish all four parts of a paper and it shows here.' : 'Each paper you finish adds a point to this graph.')); return top; }
+  if(!fin.length){ tr.appendChild(el('p', 'pg-none', S.started ? 'Finish every part of a paper and it shows here.' : 'Each paper you finish adds a point to this graph.')); return top; }
   var lastW = 0;
   if(window.ResizeObserver) new ResizeObserver(function(){ var w = tr.clientWidth; if(w && Math.abs(w - lastW) > 1){ lastW = w; drawTrend(tr, S, fin); } }).observe(tr);
   else setTimeout(function(){ drawTrend(tr, S, fin); }, 0);
@@ -269,9 +281,9 @@ function pgSpark(vals){
 }
 function pgParts(S){
   var c = pgSec('pg-parts', 'Score by part', 'The mark on each bar is ' + PASS + '%, roughly the pass level');
-  PKS.forEach(function(pk, j){
+  S.keys.forEach(function(pk, j){
     var x = S.parts[pk], row = el('div', 'pg-part'), lab = el('div', 'pg-plab'), v = pct(x.score, x.max);
-    lab.appendChild(el('b', null, 'Part ' + (j + 1))); lab.appendChild(el('span', null, PARTNAMES[pk]));
+    lab.appendChild(el('b', null, 'Part ' + (j + 1))); lab.appendChild(el('span', null, partName(S.pack, pk)));
     if(S.weak === pk) lab.appendChild(el('span', 'chip some', 'Work on this first'));
     row.appendChild(lab);
     var tr = el('div', 'pg-track'), f = el('i'); f.style.width = (x.n ? Math.max(v, 1) : 0) + '%'; tr.appendChild(f); tr.appendChild(el('u')); row.appendChild(tr);
@@ -288,7 +300,7 @@ function pgMistakes(S){
   var tot = S.open + S.fixed, c = pgSec('pg-mk', 'My Mistakes', tot ? S.fixed + ' of ' + tot + ' fixed' : '');
   var top = el('p', 'pg-mk-n'); top.appendChild(el('b', 'num', String(S.open))); top.appendChild(el('span', null, 'still to fix')); c.appendChild(top);
   var ul = el('ul', 'pg-mlist');
-  PKS.forEach(function(pk, j){ var li = el('li'); li.appendChild(el('span', null, 'Part ' + (j + 1) + ' · ' + PARTNAMES[pk])); li.appendChild(el('b', 'num', String(S.openBy[pk]))); ul.appendChild(li); });
+  S.keys.forEach(function(pk, j){ var li = el('li'); li.appendChild(el('span', null, 'Part ' + (j + 1) + ', ' + partName(S.pack, pk).toLowerCase())); li.appendChild(el('b', 'num', String(S.openBy[pk]))); ul.appendChild(li); });
   c.appendChild(ul);
   var go = el('a', 'btn', S.open ? 'Practise my mistakes' : 'Open My Mistakes'); go.href = '/app/mistakes.html?level=' + S.pack; c.appendChild(go);
   return c;
@@ -305,7 +317,7 @@ function practice(S, attempts){
 function progressView(S, attempts){
   var pg = el('div', 'pg'), A = practice(S, attempts);
   if(!S.papers.length){ pg.appendChild(el('p', 'empty', 'Your papers will appear here.')); return pg; }
-  var fin = S.papers.filter(function(P){ return P.nparts === 4; }), sc = fin.map(function(P){ return pct(P.score, P.max); });
+  var fin = S.papers.filter(function(P){ return P.full; }), sc = fin.map(function(P){ return pct(P.score, P.max); });
   var sh = el('section', 'sheet pg-sheet'); sh.setAttribute('aria-label', 'Your progress in ' + PACKS[S.pack].level);
   var hd = el('div', 'sheet-head'); hd.appendChild(el('h2', null, 'Progress')); hd.appendChild(el('span', 'lv', PACKS[S.pack].name)); sh.appendChild(hd);
   sh.appendChild(pgTop(S, fin, sc));
@@ -317,7 +329,7 @@ function progressView(S, attempts){
 /* A list of papers as a mark sheet: one row each, a box for every part, the total at the end.
    rows: [{n, href, title, topics, cells: ['7/8', '', ...], total}]. */
 function markSheet(label, cols, first, rows, totalHead){
-  var t = el('table', 'ms'), h = el('thead'), tr = el('tr'), b = el('tbody'); t.setAttribute('aria-label', label); t.style.setProperty('--np', cols.length);
+  var t = el('table', 'ms' + (cols.length > 4 ? ' eight' : '')), h = el('thead'), tr = el('tr'), b = el('tbody'); t.setAttribute('aria-label', label); t.style.setProperty('--np', cols.length);
   var th = el('th', 'n'); th.appendChild(el('span', 'sr', 'Number')); tr.appendChild(th); tr.appendChild(el('th', 't', first));
   cols.forEach(function(c){ tr.appendChild(el('th', 'c', c)); }); tr.appendChild(el('th', 'tot', totalHead));
   Array.prototype.forEach.call(tr.children, function(x){ x.scope = 'col'; }); h.appendChild(tr); t.appendChild(h);
@@ -334,9 +346,9 @@ function nextLine(noun, n, title, note, started, href){
   var c = el('div', 'next'), t = el('div'), a = el('a', 'btn main', (started ? 'Continue ' : 'Start ') + noun + ' ' + n); a.href = href;
   t.appendChild(el('b', null, title)); t.appendChild(el('span', null, note)); c.appendChild(t); c.appendChild(a); return c;
 }
-function sheetPart(label, rows, cols, first, noun, total, note){
+function sheetPart(label, rows, cols, first, noun, total, note, quiet){
   var sec = el('section'); sec.setAttribute('aria-label', label); if(note) sec.appendChild(el('p', 'secnote', note));
-  var nx = rows.filter(function(r){ return !r.full; })[0];
+  var nx = quiet ? null : rows.filter(function(r){ return !r.full; })[0];
   if(nx){ var got = nx.cells.filter(Boolean).length, miss = cols[nx.cells.map(function(v){ return !!v; }).indexOf(false)]; sec.appendChild(nextLine(noun, nx.n, nx.title, got || nx.begun ? (miss ? miss + ' is next.' : 'You have started this one.') : 'Your next ' + noun + '.', !!(got || nx.begun), nx.href)); }
   sec.appendChild(markSheet(label, cols, first, rows, total)); return sec;
 }
@@ -446,20 +458,25 @@ function pdfPicker(S){
 }
 /* My papers shows one level and one section at a time. The address keeps both (#c1-writing), so the back
    link on a paper returns to the same place. */
-var SECS = [['uoe', 'Use of English'], ['reading', 'Reading'], ['writing', 'Writing'], ['speaking', 'Speaking'], ['progress', 'Progress'], ['downloads', 'Print']];
+var SECS = [['uoe', 'Reading and Use of English'], ['writing', 'Writing'], ['speaking', 'Speaking'], ['progress', 'Progress'], ['downloads', 'Print']];
 function secHead(title, side){
   var h = el('div', 'sheet-head'); h.style.borderColor = 'var(--ink)'; h.appendChild(el('h2', null, title)); if(side) h.appendChild(el('span', 'lv', side)); return h;
 }
 function levelSections(S, attempts, wlist, states, slist, rlist, bp){
   rlist = rlist || [];
   var pack = S.pack, out = {};
-  if(S.papers.length) out.uoe = function(){
-    return sheetPart('Use of English papers', S.papers.map(function(P){
-      return {n: P.n, href: paperHref(P), title: P.row.title, topics: P.row.topics, full: P.nparts === 4, total: P.nparts === 4 ? P.score + '/' + P.max : '',
-        cells: PKS.map(function(pk){ var x = P.parts[pk]; return x ? x.score + '/' + x.max : ''; })};
-    }), ['Part 1', 'Part 2', 'Part 3', 'Part 4'], 'Paper', 'paper', 'Total');
+  var matched = {}; S.papers.forEach(function(P){ if(P.reading) matched[P.reading.id] = true; });
+  var lone = rlist.filter(function(r){ return !matched[r.id]; });
+  if(S.papers.length || lone.length) out.uoe = function(){
+    var box = el('div'), row = function(P){
+      return {n: P.n, href: paperHref(P), title: P.row.title, topics: [P.row.topics, P.reading && P.reading.title].filter(Boolean).join(' \u00b7 '), full: P.full, total: P.full ? P.score + '/' + P.max : '',
+        cells: P.keys.map(function(pk){ var x = P.parts[pk]; return x ? x.score + '/' + x.max : ''; })};
+    }, F = S.papers.filter(function(P){ return P.reading; }).map(row), X = S.papers.filter(function(P){ return !P.reading; }).map(row), names = function(ks){ return ks.map(function(k){ return 'Part ' + k.slice(4); }); };
+    if(F.length) box.appendChild(sheetPart('Full papers', F, names(PKS.concat(rKeys(pack))), 'Full papers', 'paper', 'Total'));
+    if(X.length){ var ex = sheetPart(F.length ? 'Extra Use of English papers' : 'Use of English papers', X, names(PKS), 'Paper', 'paper', 'Total', '', F.some(function(r){ return !r.full; })); if(F.length){ ex.className = 'extra'; ex.insertBefore(el('h2', null, 'Extra Use of English, Parts 1 to 4'), ex.firstChild); } box.appendChild(ex); }
+    if(lone.length) box.appendChild(readingSection(pack, lone, bp || {}));
+    return box;
   };
-  if(rlist.length) out.reading = function(){ return readingSection(pack, rlist, bp || {}); };
   if(wlist.length) out.writing = function(){ return writingSection(pack, wlist, states); };
   if(slist.length) out.speaking = function(){ return speakingSection(pack, slist, states); };
   if(S.papers.length) out.progress = function(){ return progressView(S, attempts); };
@@ -510,7 +527,7 @@ function home(user){
     return Promise.all([DB.draftStates().catch(function(){ return []; })].concat(owned.map(function(p){ return DB.index(p); }))).then(function(rr){
       var states = rr[0], lists = rr.slice(1), sums = {}, secs = {}, tabs = $('lvtabs'), stabs = $('sectabs'), panel = $('lvpanel'), btns = {}, cur = {};
       owned.forEach(function(p, n){
-        sums[p] = summarise(p, onlyKind(lists[n], 'uoe'), bp, all);
+        sums[p] = summarise(p, onlyKind(lists[n], 'uoe'), bp, all, onlyKind(lists[n], 'reading'));
         secs[p] = levelSections(sums[p], attempts, onlyKind(lists[n], 'writing'), states, onlyKind(lists[n], 'speaking'), onlyKind(lists[n], 'reading'), bp);
       });
       function keys(pack){ return SECS.filter(function(x){ return secs[pack][x[0]]; }); }
@@ -521,7 +538,7 @@ function home(user){
         owned.forEach(function(p){ btns[p].setAttribute('aria-selected', p === pack ? 'true' : 'false'); btns[p].tabIndex = p === pack ? 0 : -1; });
         stabs.textContent = '';
         var sb2 = ks.map(function(x, i){
-          var tool = x[0] === 'progress' || x[0] === 'downloads', b = el('button', 'sectab' + (tool ? ' tool' : '') + (x[0] === 'progress' ? ' first' : ''), x[1]); b.type = 'button'; b.id = 'sectab-' + x[0]; b.setAttribute('role', 'tab'); b.setAttribute('aria-controls', 'lvpanel');
+          var tool = x[0] === 'progress' || x[0] === 'downloads', b = el('button', 'sectab' + (x[0] === 'uoe' ? ' wide' : '') + (tool ? ' tool' : '') + (x[0] === 'progress' ? ' first' : ''), x[1]); b.type = 'button'; b.id = 'sectab-' + x[0]; b.setAttribute('role', 'tab'); b.setAttribute('aria-controls', 'lvpanel');
           b.setAttribute('aria-selected', x[0] === sec ? 'true' : 'false'); b.tabIndex = x[0] === sec ? 0 : -1;
           b.addEventListener('click', function(){ show(pack, x[0]); });
           b.addEventListener('keydown', function(e){
@@ -568,19 +585,35 @@ function reader(user){
   var wantReview = qs('review') === '1';
   Promise.all([DB.paper(id), wantReview ? DB.reviewer() : false]).then(function(r0){
     if(r0[1]) return Promise.all([DB.notes(id), DB.index(packOf(id))]).then(function(r1){ return reviewPaper(id, r0[0], r1[0], onlyKind(r1[1], 'uoe')); });
+    /* the reading half, when this paper has one; without it Parts 1 to 4 open on their own */
+    var rid = readingOf(id);
+    return DB.index(packOf(id)).catch(function(){ return []; }).then(function(ix){
+      if(!ix.some(function(p){ return p.id === rid; })) return null;
+      return Promise.all([DB.paper(rid), DB.attempts().catch(function(){ return []; })]).catch(function(){ return null; });
+    }).then(function(x){ return open(r0, rid, x); });
+  }).catch(function(){
+    gate.innerHTML = '';
+    gate.appendChild(document.createTextNode('This paper is part of a pack your account does not have yet. '));
+    var pk = PACKS[packOf(id)] || PACKS.c1;
+    var a = el('a', null, 'See the ' + pk.level + ' pack'); a.href = pk.page + '#pricing'; gate.appendChild(a);
+  });
+  function open(r0, rid, x){
     var data = r0[0];
     var pk = PACKS[packOf(id)] || {};
     data.slug = 'jpx-' + id;
     data.level = data.level || pk.level || packOf(id).toUpperCase();
     window.__PAPER__ = data;
-    document.title = (data.tests[0] && data.tests[0].name ? data.tests[0].name + ' · ' : '') + (pk.short || 'Use of English') + ' · johnplusexams';
+    document.title = (data.tests[0] && data.tests[0].name ? data.tests[0].name + ' · ' : '') + (x ? (pk.level || '') + ' Reading and Use of English' : (pk.short || 'Use of English')) + ' · johnplusexams';
     gate.textContent = '';
     var bk = document.querySelector('.jpx-bar a'); if(bk) bk.href = backTo(packOf(id), 'uoe');
+    var top = {}; if(x){ var bp = best(x[1]); PKS.forEach(function(k){ top[k] = bp[id + '|' + k]; }); RPARTS.forEach(function(k){ top[k] = bp[rid + '|' + k]; }); }
+    function note(k, sc, mx){ if(!top[k] || sc / mx > top[k].score / top[k].max) top[k] = {score: sc, max: mx}; }
     window.addEventListener('uoe:part-checked', function(e){
+      if(window.Exam && Exam.quiet) return; /* a mark being shown again, not a new one */
       var d = e.detail, items = d.test[d.pk].items;
       var any = d.marks.some(function(m){ return m && String(m.v || '').trim(); });
       if(!any) return; /* a part left blank is not an attempt */
-      DB.saveAttempt({paper_id: id, part: d.pk, score: d.sub, max: d.max});
+      DB.saveAttempt({paper_id: id, part: d.pk, score: d.sub, max: d.max}); note(d.pk, d.sub, d.max);
       var rows = [];
       items.forEach(function(it, i){
         var m = d.marks[i]; if(!m) return;
@@ -589,13 +622,14 @@ function reader(user){
       });
       DB.saveMarks(id, rows);
     });
-    var s = document.createElement('script'); s.src = '/assets/paper-engine.js?v=9a21da40'; s.onload = function(){ if(window.Exam) Exam.uoe({id: id, back: backTo(packOf(id), 'uoe'), name: (data.tests[0] && data.tests[0].name) || 'Use of English', level: (pk.name || '').split(' \u00b7 ')[0]}); }; document.body.appendChild(s);
-  }).catch(function(){
-    gate.innerHTML = '';
-    gate.appendChild(document.createTextNode('This paper is part of a pack your account does not have yet. '));
-    var pk = PACKS[packOf(id)] || PACKS.c1;
-    var a = el('a', null, 'See the ' + pk.level + ' pack'); a.href = pk.page + '#pricing'; gate.appendChild(a);
-  });
+    var s = document.createElement('script'); s.src = '/assets/paper-engine.js?v=9a21da40'; s.onload = function(){
+      if(!window.Exam) return;
+      var o = {id: id, back: backTo(packOf(id), 'uoe'), name: (data.tests[0] && data.tests[0].name) || 'Paper', level: (pk.name || '').split(' \u00b7 ')[0]};
+      if(!x){ Exam.uoe(o); return; }
+      o.reading = readingOpts(rid, x[0], note); o.part = qs('part'); o.minutes = EXAMTIME[packOf(id)]; o.best = function(){ return top; };
+      Exam.full(o);
+    }; document.body.appendChild(s);
+  }
 }
 
 /* ---------- review mode: John checks a paper with the answers filled in and flags what needs changing ---------- */
@@ -833,13 +867,12 @@ function mistakesPage(user){
     });
   }).catch(function(e){ list.innerHTML = ''; list.appendChild(el('p', 'msg err', 'Your mistakes could not be loaded. Check your connection and refresh.')); console.error(e); });
 }
-/* Parts 1 to 4 are Use of English, 5 to 8 are Reading. */
-function partLabel(pk){ return (RPARTS.indexOf(pk) >= 0 ? 'Reading Part ' : 'Use of English Part ') + pk.slice(4); }
+function partLabel(pk){ return 'Part ' + pk.slice(4); }
 /* A reading mistake needs the whole text, so the card shows the question and sends you back to that part of the paper.
    Getting it right there takes it off the list. */
 function rcard(m, D, p, it){
   var pack = packOf(m.paper_id), n = m.part.slice(4), box = el('div', 'mist');
-  box.appendChild(el('div', 'meta', pack.toUpperCase() + ' ' + (D.name || 'Reading paper') + ' · Part ' + n + ' · question ' + it.q + (p.title ? ' · ' + p.title : '')));
+  box.appendChild(el('div', 'meta', pack.toUpperCase() + ' ' + (D.name || 'Paper').replace('Reading paper', 'Paper') + ' · Part ' + n + ' · question ' + it.q + (p.title ? ' · ' + p.title : '')));
   var ctx = el('div', 'ctx rctx'), given = m.given || '';
   if(p.type === 'mc'){ ctx.appendChild(document.createTextNode(it.stem)); given = given && it.options[given] ? given + ', ' + it.options[given] : given; }
   else if(p.type === 'gapped') ctx.appendChild(document.createTextNode('Gap ' + it.q + ' in the text. Which ' + (pack === 'b2' ? 'sentence' : 'paragraph') + ' fits?'));
@@ -1570,8 +1603,7 @@ function speakingSection(pack, list, states){
 }
 
 /* ---------- reading: the text beside its questions, checked one part at a time ---------- */
-function readingHref(id, review){ return '/app/reading.html?id=' + encodeURIComponent(id) + (review ? '&review=1' : ''); }
-var RPARTS = ['part5', 'part6', 'part7', 'part8'];
+function readingHref(id, review){ return review ? '/app/reading.html?id=' + encodeURIComponent(id) + '&review=1' : '/app/paper.html?id=' + encodeURIComponent(uoeOf(id)); }
 var RTYPE = {mc: 'Multiple choice', gapped: 'Gapped text', cross: 'Cross-text multiple matching', match: 'Multiple matching'};
 var RNUM = {4: 'Four', 5: 'Five', 6: 'Six', 7: 'Seven', 8: 'Eight'};
 function rParts(D){ return RPARTS.filter(function(k){ return D && D[k]; }); }
@@ -1703,34 +1735,40 @@ function rPart(D, pk, pack, st, opts){
   if(review || st.done[pk]) show();
   return {el: sh, rows: rows};
 }
+/* What the exam screen needs for a reading paper: its answers so far, and where to save and score. note(part, score, max) hears each mark. */
+function readingOpts(rid, D, note){
+  var KEY = 'jpx-rd-' + rid, st = LS.get(KEY, {}), pack = packOf(rid); st.a = st.a || {}; st.done = st.done || {};
+  function save(){ LS.set(KEY, st); }
+  return {data: D, id: rid, pack: pack, parts: rParts(D), state: st, types: RTYPE, rubric: function(p){ return rRubric(p, pack); }, paras: rParas, save: save, checked: function(k, res){
+    st.done[k] = {score: res.score, max: res.max}; save();
+    if(res.any){ DB.saveAttempt({paper_id: rid, part: k, score: res.score, max: res.max}); DB.saveMarks(rid, res.marks); if(note) note(k, res.score, res.max); }
+  }};
+}
 function readingPage(user){
   var id = qs('id'), gate = $('rgate'), root = $('rd'), pack = packOf(id), pk = PACKS[pack] || {};
   if(!user){ gate.textContent = 'Sign in to open this paper. '; var a = el('a', null, 'Sign in'); a.href = '/app/'; gate.appendChild(a); return; }
   var wantReview = qs('review') === '1';
-  Promise.all([DB.paper(id), wantReview ? DB.reviewer() : false]).then(function(r){
+  /* Reading is part of the full paper now, so an old link to it opens the full paper at that part. */
+  if(!wantReview){ DB.index(pack).then(function(ix){ var u = uoeOf(id); if(ix.some(function(p){ return p.id === u; })) location.replace(readingHref(id) + '&part=' + (qs('part') || 'part5')); else load(); }).catch(load); } else load();
+  function load(){ Promise.all([DB.paper(id), wantReview ? DB.reviewer() : false]).then(function(r){
     var D = r[0], parts = rParts(D);
     document.title = (wantReview && r[1] ? 'Review · ' : '') + (D.name || 'Reading') + ' · ' + (pk.level || '') + ' · johnplusexams';
     $('rname').textContent = (D.name || 'Reading paper') + ' · ' + (pk.name || '').split(' · ')[0] + (D.minutes ? ' · Suggested time: ' + D.minutes + ' minutes' : '');
     $('rtitle').textContent = D.part5.title;
     if(r[1]) return Promise.all([DB.notes(id), DB.index(pack)]).then(function(x){ gate.remove(); review(D, parts, x[0], onlyKind(x[1], 'reading')); });
-    gate.remove(); $('rback').href = backTo(pack, 'reading');
-    var KEY = 'jpx-rd-' + id, st = LS.get(KEY, {}); st.a = st.a || {}; st.done = st.done || {};
-    var opts = {save: function(){ LS.set(KEY, st); }, checked: function(k, res){
-      st.done[k] = {score: res.score, max: res.max}; LS.set(KEY, st);
-      if(res.any){ DB.saveAttempt({paper_id: id, part: k, score: res.score, max: res.max}); DB.saveMarks(id, res.marks); }
-    }};
+    gate.remove(); $('rback').href = backTo(pack, 'uoe');
+    var ro = readingOpts(id, D), st = ro.state, opts = {save: ro.save, checked: ro.checked};
     if(!window.Exam){ /* exam.js did not load: the plain version still works */
       var panels = parts.map(function(k){ var w = el('div'); w.appendChild(rPart(D, k, pack, st, opts).el); return w; });
       var tabs = tabset(parts.map(function(k){ return 'Part ' + k.slice(4); }), panels, 'Parts of the paper'), at = parts.indexOf(qs('part'));
       root.appendChild(tabs); if(at > 0) tabs.show(at); return;
     }
-    Exam.reading({data: D, id: id, pack: pack, parts: parts, state: st, part: qs('part'), back: backTo(pack, 'reading'), name: D.name || 'Reading paper', level: (pk.name || '').split(' \u00b7 ')[0],
-      types: RTYPE, rubric: function(p){ return rRubric(p, pack); }, paras: rParas, save: opts.save, checked: opts.checked});
+    ro.part = qs('part'); ro.back = backTo(pack, 'uoe'); ro.name = D.name || 'Reading paper'; ro.level = (pk.name || '').split(' \u00b7 ')[0]; Exam.reading(ro);
   }).catch(function(e){
     console.error(e);
     gate.textContent = 'This paper is part of a pack your account does not have yet. ';
     var a = el('a', null, 'See the ' + (pk.level || 'C1') + ' pack'); a.href = (pk.page || '/pricing/') + '#pricing'; gate.appendChild(a);
-  });
+  }); }
 
   /* Review: every part with the answers in, the explanations open, and a flag on every question. */
   function review(D, parts, notes, index){
@@ -1765,7 +1803,7 @@ function readingSection(pack, list, bp){
   var parts = pack === 'c1' ? RPARTS : RPARTS.slice(0, 3);
   return sheetPart('Reading papers', list.map(function(p, i){
     var got = parts.map(function(k){ return bp[p.id + '|' + k]; }), all = got.every(Boolean), sc = 0, mx = 0; got.forEach(function(x){ if(x){ sc += x.score; mx += x.max; } });
-    return {n: i + 1, href: readingHref(p.id), title: p.title, topics: p.topics, cells: got.map(function(x){ return x ? x.score + '/' + x.max : ''; }), full: all, total: all ? sc + '/' + mx : ''};
+    return {n: i + 1, href: '/app/reading.html?id=' + encodeURIComponent(p.id), title: p.title, topics: p.topics, cells: got.map(function(x){ return x ? x.score + '/' + x.max : ''; }), full: all, total: all ? sc + '/' + mx : ''};
   }), parts.map(function(k){ return 'Part ' + k.slice(4); }), 'Paper', 'paper', 'Total');
 }
 
