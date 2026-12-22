@@ -331,7 +331,7 @@ function full(o){
   var t = window.__PAPER__.tests[0], D = o.reading.data, KEY = 'jpx-full-at-' + o.id, run = {}, U, G;
   var ps = ['part1', 'part2', 'part3', 'part4'].filter(function(k){ return t[k]; }).map(function(k){ return {key: k, label: k.slice(4), total: t[k].items.length}; })
     .concat(o.reading.parts.map(function(k){ return {key: k, label: k.slice(4), total: D[k].items.length}; }));
-  var F = Frame({back: o.back, name: o.name, level: o.level, parts: ps, minutes: o.minutes, timeKey: 'jpx-time-' + o.id, show: function(k, stage, foot){ try{ localStorage.setItem(KEY, k); }catch(e){} U.park(); run[k](k, stage, foot); }});
+  var F = Frame({back: o.back, finish: o.finish, name: o.name, level: o.level, parts: ps, minutes: o.minutes, timeKey: 'jpx-time-' + o.id, show: function(k, stage, foot){ try{ localStorage.setItem(KEY, k); }catch(e){} U.park(); run[k](k, stage, foot); }});
   F.whole = function(){ var b = o.best(), s = 0, m = 0; if(!ps.every(function(p){ return b[p.key]; })) return ''; ps.forEach(function(p){ s += b[p.key].score; m += b[p.key].max; }); return 'Whole paper: ' + s + ' out of ' + m + ', counting your best score for each part.'; };
   U = uoe({id: o.id}, F); G = reading(o.reading, F);
   U.keys.forEach(function(k){ run[k] = U.show; }); G.keys.forEach(function(k){ run[k] = G.show; });
