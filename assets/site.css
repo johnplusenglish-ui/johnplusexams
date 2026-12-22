@@ -168,7 +168,7 @@ details p{margin:2px 0 14px;color:var(--soft);max-width:var(--read)}
 .sectab[aria-selected="true"]{border-color:var(--ink);background:var(--paper);font-weight:600}
 .sectab.tool{color:var(--soft)}.sectab.tool.first{margin-left:auto}.sectab.tool[aria-selected="true"]{color:var(--ink)}
 #lvpanel{padding-top:24px}
-@media (max-width:640px){.sectabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--ink);gap:1px;background:var(--line)}.sectab,.sectab.tool.first{margin:0;border:0;background:#fff;padding:8px 4px;font-size:.92rem}.sectab[aria-selected="true"],.sectab.tool.first[aria-selected="true"]{background:var(--ink);color:#fff!important}.lvtabs{justify-content:space-between;gap:0 10px}.lvtab .nm{display:none}.lvtab{font-size:1.35rem;flex:1;border-bottom:3px solid transparent}.lvtab[aria-selected="true"]{border-color:var(--ink)}}
+@media (max-width:640px){.sectabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border:1px solid var(--ink);gap:1px;background:var(--line)}.sectab{grid-column:span 3}.sectab:nth-child(n+3){grid-column:span 2}.sectab,.sectab.tool.first{margin:0;border:0;background:#fff;padding:8px 4px;font-size:.92rem}.sectab[aria-selected="true"],.sectab.tool.first[aria-selected="true"]{background:var(--ink);color:#fff!important}.lvtabs{justify-content:space-between;gap:0 10px}.lvtab .nm{display:none}.lvtab{font-size:1.35rem;flex:1;border-bottom:3px solid transparent}.lvtab[aria-selected="true"]{border-color:var(--ink)}}
 .next{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;margin:0 0 22px;padding:14px 18px;background:var(--desk)}
 .next b{font-family:var(--head);font-weight:600;font-size:1.1rem}
 .next span{display:block;color:var(--soft);font-size:.92rem}
@@ -706,4 +706,15 @@ body{overflow-x:clip}
   .tstrip{gap:10px}.tnums{flex:1}
   .tname{margin:24px 0 12px}
   .tpaper{grid-template-columns:minmax(0,1fr) auto;min-height:0;gap:14px}.tcells{grid-column:1/-1;grid-row:2;max-width:none}.tgo{grid-column:2;grid-row:1;min-width:0;flex-wrap:wrap}.tgo .btn{min-width:6.4em;padding:10px 14px}
+}
+
+/* My papers, By part: choose the part, then the list of papers */
+.ppick{display:grid;gap:10px}
+.prow1{display:grid;grid-template-columns:14.5em minmax(0,1fr);align-items:center;gap:14px}
+.prow1 .tnums{flex:none;justify-content:start}.prow1 .tnum{flex:0 0 48px}
+.ms.onecol .c{width:120px}.ms.onecol .tot{width:0}.ms.onecol .t a{font-weight:400}
+@media (max-width:860px){
+  .prow1{grid-template-columns:minmax(0,1fr);gap:6px}.prow1 .tnum{flex:1 1 0;max-width:52px}
+  .ms.onecol tbody tr{grid-template-columns:32px minmax(0,1fr) 84px;align-items:center;padding:8px 0}.ms.onecol .t{grid-column:2;grid-row:1;padding:0 10px 0 0}
+  .ms.onecol .c:nth-child(3){grid-column:3;grid-row:1;width:auto}.ms.onecol .c i::before{content:none}.ms.onecol .tot{display:none}
 }

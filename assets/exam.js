@@ -52,12 +52,12 @@ function Frame(o){
     stage.className = 'xstage'; o.show(k, stage, foot);
   }
   function count(k, done, res){
-    var t = tabs[k]; t.g.classList.toggle('marked', !!res); t.g.classList.toggle('full', !res && done === t.p.total); t.c.classList.add('n');
+    var t = tabs[k]; if(!t) return; t.g.classList.toggle('marked', !!res); t.g.classList.toggle('full', !res && done === t.p.total); t.c.classList.add('n');
     t.c.textContent = res ? res.score + '/' + res.max : done + ' of ' + t.p.total;
     t.b.setAttribute('aria-label', 'Part ' + t.p.label + ', ' + (res ? 'you scored ' + res.score + ' out of ' + res.max : done + ' of ' + t.p.total + ' answered'));
   }
   /* A badge in words, for parts that are written or spoken rather than marked. */
-  function badge(k, text, cls, say){ var t = tabs[k]; t.c.textContent = text || ''; t.c.hidden = !text; t.g.classList.toggle('marked', cls === 'marked'); t.g.classList.toggle('full', cls === 'full'); t.b.setAttribute('aria-label', 'Part ' + t.p.label + (say ? ', ' + say : '')); }
+  function badge(k, text, cls, say){ var t = tabs[k]; if(!t) return; t.c.textContent = text || ''; t.c.hidden = !text; t.g.classList.toggle('marked', cls === 'marked'); t.g.classList.toggle('full', cls === 'full'); t.b.setAttribute('aria-label', 'Part ' + t.p.label + (say ? ', ' + say : '')); }
   function after(k){ var i = o.parts.map(function(p){ return p.key; }).indexOf(k); return o.parts[i + 1] || null; }
   return {open: open, count: count, badge: badge, after: after, stage: stage, foot: foot, app: app, back: o.back, finish: o.finish, slot: function(){ return tabs[now].g; }, at: function(){ return now; }};
 }
@@ -328,15 +328,15 @@ function uoe(o, F0){
 }
 /* ---------- the full paper: Use of English and Reading together, as in the exam ---------- */
 function full(o){
-  var t = window.__PAPER__.tests[0], D = o.reading.data, KEY = 'jpx-full-at-' + o.id, run = {}, U, G;
+  var t = window.__PAPER__.tests[0], D = o.reading ? o.reading.data : {}, KEY = 'jpx-full-at-' + o.id, run = {}, U, G;
   var ps = ['part1', 'part2', 'part3', 'part4'].filter(function(k){ return t[k]; }).map(function(k){ return {key: k, label: k.slice(4), total: t[k].items.length}; })
-    .concat(o.reading.parts.map(function(k){ return {key: k, label: k.slice(4), total: D[k].items.length}; }));
-  var F = Frame({back: o.back, finish: o.finish, name: o.name, level: o.level, parts: ps, minutes: o.minutes, timeKey: 'jpx-time-' + o.id, show: function(k, stage, foot){ try{ localStorage.setItem(KEY, k); }catch(e){} U.park(); run[k](k, stage, foot); }});
-  F.whole = function(){ var b = o.best(), s = 0, m = 0; if(!ps.every(function(p){ return b[p.key]; })) return ''; ps.forEach(function(p){ s += b[p.key].score; m += b[p.key].max; }); return 'Whole paper: ' + s + ' out of ' + m + ', counting your best score for each part.'; };
-  U = uoe({id: o.id}, F); G = reading(o.reading, F);
+    .concat((o.reading ? o.reading.parts : []).map(function(k){ return {key: k, label: k.slice(4), total: D[k].items.length}; })).filter(function(p){ return !o.only || p.key === o.only; }); /* only: one part, from By part */
+  var F = Frame({back: o.back, finish: o.finish, name: o.name, level: o.level, parts: ps, minutes: o.minutes, timeKey: 'jpx-time-' + o.id, show: function(k, stage, foot){ if(!o.only) try{ localStorage.setItem(KEY, k); }catch(e){} U.park(); run[k](k, stage, foot); }});
+  if(!o.only) F.whole = function(){ var b = o.best(), s = 0, m = 0; if(!ps.every(function(p){ return b[p.key]; })) return ''; ps.forEach(function(p){ s += b[p.key].score; m += b[p.key].max; }); return 'Whole paper: ' + s + ' out of ' + m + ', counting your best score for each part.'; };
+  U = uoe({id: o.id}, F); G = o.reading ? reading(o.reading, F) : {keys: [], show: null};
   U.keys.forEach(function(k){ run[k] = U.show; }); G.keys.forEach(function(k){ run[k] = G.show; });
   var at = null; try{ at = localStorage.getItem(KEY); }catch(e){}
-  F.open(run[o.part] ? o.part : run[at] ? at : ps[0].key);
+  F.open(run[o.part] ? o.part : run[at] && !o.only ? at : ps[0].key);
 }
 window.Exam = {reading: reading, uoe: uoe, full: full, Frame: Frame, Panes: Panes, into: into};
 })();
