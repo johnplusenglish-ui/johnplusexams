@@ -100,7 +100,8 @@ def build():
         if app:
             scripts = '<script src="%s"></script>\n<script src="/assets/config.js"></script>\n<script src="/assets/app.js"></script>\n' % SUPABASE_JS
         else:
-            scripts = '<script src="/assets/nav.js" defer></script>\n'
+            # config.js first and versioned, so new prices never pair with old checkout links
+            scripts = '<script src="/assets/config.js" defer></script>\n<script src="/assets/nav.js" defer></script>\n'
         nav = meta.get("nav", "")
         pg = meta.get("page", "")
         cur = ' aria-current="page"'
@@ -187,7 +188,7 @@ def stamp():
     """Stamp site.css and app.js with a version in every built page, so a change reaches visitors at once
     and a page never pairs new code with old styles."""
     ver = {}
-    for a in ("site.css", "app.js", "exam.css", "exam.js"):
+    for a in ("site.css", "app.js", "exam.css", "exam.js", "config.js", "nav.js"):
         ver[a] = hashlib.md5(open(os.path.join(ROOT, "assets", a), "rb").read()).hexdigest()[:8]
     pages = glob.glob(os.path.join(ROOT, "*.html")) + glob.glob(os.path.join(ROOT, "*", "*.html")) + glob.glob(os.path.join(ROOT, "*", "*", "*.html"))
     n = 0
