@@ -753,3 +753,12 @@ body[data-page="app-home"] .top{border-bottom-color:var(--line)}
   .sectab[aria-selected="true"],.sectab.tool.first[aria-selected="true"]{background:#fff!important;color:var(--lvl)!important}
   .ms .c i::before{background:var(--lvt);color:var(--lvl)}
 }
+
+/* ---------- Ten tests first: the extra papers are one line under them ---------- */
+.tdone{margin-left:auto;color:var(--soft);font-size:.94rem;white-space:nowrap}
+.textra{margin:22px 0 0;color:var(--soft)}.textra a{display:inline-block;padding:8px 0;font-weight:600}.textra span{margin-left:12px}
+.xback{display:inline-block;padding:10px 0;margin-top:6px}
+.pmore{margin-top:20px;border-bottom:1px solid var(--rule)}.pmore summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font-weight:600}
+.pmore summary::-webkit-details-marker{display:none}.pmore summary::after{content:"+";margin-left:auto;font-size:1.3rem;font-weight:400}.pmore[open] summary::after{content:"\2212"}
+.bonus{display:block;margin-top:2px;color:var(--soft);font-size:.94rem}
+@media (max-width:640px){.ms.onecol tbody tr:has(.tot:empty) .t{grid-column:2}.tstrip:has(.tdone){flex-wrap:wrap}.tdone{margin-left:0;flex-basis:100%}}

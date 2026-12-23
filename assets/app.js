@@ -262,9 +262,10 @@ function pgTop(S, fin, sc){
   else setTimeout(function(){ drawTrend(tr, S, fin); }, 0);
   return top;
 }
+function trendMax(S){ var xs = T10(S), l = S.papers.filter(function(P){ return !xs || P.reading; }); return !xs || S.papers.some(function(P){ return !P.reading && P.full; }) ? S.papers.length : l[l.length - 1].n; }
 function drawTrend(box, S, fin){
   box.textContent = '';
-  var W = Math.max(280, box.clientWidth), H = 230, l = 30, rt = 16, t = 24, b = 28, n = S.papers.length;
+  var W = Math.max(280, box.clientWidth), H = 230, l = 30, rt = 16, t = 24, b = 28, n = trendMax(S);
   var INK = '#0B0D12', SOFT = '#6B7185', RULE = '#E3E6EC', SKY = '#2176FF';
   var pts = fin.map(function(P){ return {P: P, v: pct(P.score, P.max)}; });
   var lo = Math.min(40, Math.floor(Math.min.apply(null, pts.map(function(q){ return q.v; })) / 20) * 20);
@@ -297,7 +298,8 @@ function drawTrend(box, S, fin){
 }
 function pgFacts(S, fin, sc, streak){
   var dl = el('dl', 'pg-facts'), bi = sc.length ? sc.indexOf(Math.max.apply(null, sc)) : -1;
-  [['Papers finished', String(S.done), 'of ' + S.papers.length], ['Marks earned', String(S.score), 'of ' + S.max], ['Best paper', bi < 0 ? 'None yet' : sc[bi] + '%', bi < 0 ? '' : 'Paper ' + fin[bi].n], ['Day streak', String(streak), streak === 1 ? 'day' : 'days']].forEach(function(f){
+  var xs = T10(S), core = S.papers.filter(function(P){ return !xs || P.reading; }), cd = core.filter(function(P){ return P.full; }).length;
+  [['Papers finished', String(cd), 'of ' + core.length + (S.done > cd ? ', and ' + (S.done - cd) + ' extra' : '')], ['Marks earned', String(S.score), 'of ' + S.max], ['Best paper', bi < 0 ? 'None yet' : sc[bi] + '%', bi < 0 ? '' : 'Paper ' + fin[bi].n], ['Day streak', String(streak), streak === 1 ? 'day' : 'days']].forEach(function(f){
     var d = el('div'); d.appendChild(el('dt', null, f[0])); var dd = el('dd'); dd.appendChild(el('b', 'num', f[1])); if(f[2]) dd.appendChild(el('span', null, f[2])); d.appendChild(dd); dl.appendChild(d);
   });
   return dl;
@@ -490,7 +492,8 @@ function pdfPicker(S){
 }
 /* My papers shows one level and one section at a time. The address keeps both (#c1-writing), so the back
    link on a paper returns to the same place. */
-var SECS = [['tests', 'Full tests'], ['parts', 'By part'], ['extra', 'Extra papers'], ['progress', 'Progress'], ['downloads', 'Print']];
+/* The extra Use of English papers have no tab: a line under the tests opens them (#c1-extra). */
+var SECS = [['tests', 'Full tests'], ['parts', 'By part'], ['progress', 'Progress'], ['downloads', 'Print']];
 function secHead(title, side){
   var h = el('div', 'sheet-head'); h.style.borderColor = 'var(--ink)'; h.appendChild(el('h2', null, title)); if(side) h.appendChild(el('span', 'lv', side)); return h;
 }
@@ -522,9 +525,14 @@ function tests(S, wlist, slist, states){
     var x = at[n], ks = Object.keys(x.papers); x.full = ks.every(function(k){ return x.papers[k].full; }); x.begun = ks.some(function(k){ return x.papers[k].cells.some(Boolean); }); return x;
   });
 }
-function testsView(pack, T, n){
+function testsView(pack, T, n, X){
   var box = el('section'), strip = el('div', 'tstrip'), row = el('div', 'tnums'), body = el('div'), KEY = 'jpx-test-' + pack, bs = {}; box.setAttribute('aria-label', 'Full tests');
-  strip.appendChild(el('span', 'tlab', 'Test')); strip.appendChild(row); box.appendChild(strip); box.appendChild(body); row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Choose a test');
+  strip.appendChild(el('span', 'tlab', 'Test')); strip.appendChild(row); box.appendChild(strip); box.appendChild(body);
+  var fin = T.filter(function(t){ return t.full; }).length; if(fin) strip.appendChild(el('span', 'tdone', fin + ' of ' + T.length + ' done'));
+  if(X && X.length){
+    var m = el('p', 'textra'), xa = el('a', null, X.length + ' extra papers'), xd = X.filter(function(P){ return P.full; }).length; xa.href = '#' + pack + '-extra';
+    m.appendChild(document.createTextNode('Want more Use of English? ')); m.appendChild(xa); if(xd) m.appendChild(el('span', null, xd + ' of ' + X.length + ' done')); box.appendChild(m);
+  } row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Choose a test');
   T.forEach(function(t){
     var b = el('button', 'tnum' + (t.full ? ' full' : t.begun ? ' begun' : ''), String(t.n)); b.type = 'button'; b.setAttribute('aria-label', 'Test ' + t.n + (t.full ? ', finished' : t.begun ? ', started' : ''));
     b.addEventListener('click', function(){ open(t.n); }); bs[t.n] = b; row.appendChild(b);
@@ -573,6 +581,8 @@ function byPart(ix, id){
 function movedTo(pack){
   return function(k, back){ var u = new URL(location.href); u.searchParams.set('part', k); history.replaceState(null, '', u); back.href = backTo(pack); };
 }
+/* The numbers of the extra papers (no reading half), or null when the pack has no full tests to put first. */
+function T10(S){ var x = {}, full = 0, n = 0; S.papers.forEach(function(P){ if(P.reading) full++; else { x[numOf(P.row.id)] = true; n++; } }); return full && n ? x : null; }
 function partsView(S, wlist, slist, states, rlist, bp, k){
   var pack = S.pack, box = el('section'), pick = el('div', 'ppick'), body = el('div'), KEY = 'jpx-part-' + pack, bs = {}, by = {}; box.setAttribute('aria-label', 'By part');
   states.forEach(function(d){ (by[d.paper_id] = by[d.paper_id] || {})[d.q] = d; });
@@ -594,9 +604,12 @@ function partsView(S, wlist, slist, states, rlist, bp, k){
       return {n: numOf(p.id), href: partHref(p.id, key), title: cap(title), topics: '', cells: [v], full: full, begun: !!v, total: ''};
     });
     body.textContent = ''; body.appendChild(el('h2', 'tname', 'Part ' + n + ': ' + partTitle(pack, key).toLowerCase()));
-    var nx = rows.filter(function(r){ return !r.full; })[0], dn = rows.filter(function(r){ return r.full; }).length;
-    if(nx) body.appendChild(nextLine('paper', nx.n, nx.title, dn + ' of ' + rows.length + ' done', nx.begun, nx.href));
-    var ms = markSheet('Part ' + n + ' in every paper', [t === 'u' ? 'Best score' : 'Done'], 'Paper', rows, ''); ms.classList.add('onecol'); body.appendChild(ms);
+    var xs = T10(S), more = xs ? rows.filter(function(r){ return xs[r.n]; }) : [], main = rows.filter(function(r){ return more.indexOf(r) < 0; });
+    var nx = rows.filter(function(r){ return !r.full; })[0], set = nx && more.indexOf(nx) >= 0 ? more : main, dn = set.filter(function(r){ return r.full; }).length;
+    if(nx) body.appendChild(nextLine('paper', nx.n, nx.title, dn + ' of ' + set.length + (set === more ? ' extra papers done' : ' done'), nx.begun, nx.href));
+    var sheet = function(label, l){ var ms = markSheet(label, [t === 'u' ? 'Best score' : 'Done'], 'Paper', l, ''); ms.classList.add('onecol'); return ms; };
+    body.appendChild(sheet('Part ' + n + ' in every test', main));
+    if(more.length){ var d2 = el('details', 'pmore'); d2.appendChild(el('summary', null, more.length + ' extra papers')); d2.appendChild(sheet('Part ' + n + ' in the extra papers', more)); d2.open = set === more; body.appendChild(d2); }
   }
   var saved = ''; try{ saved = localStorage.getItem(KEY); }catch(e){}
   open(bs[k] ? k : bs[saved] ? saved : 'u1'); return box;
@@ -605,13 +618,15 @@ function levelSections(S, attempts, wlist, states, slist, rlist, bp){
   rlist = rlist || [];
   var pack = S.pack, out = {};
   var T = tests(S, wlist, slist, states), X = S.papers.filter(function(P){ return !P.reading; });
-  if(T.length) out.tests = function(n){ return testsView(pack, T, n); };
+  if(T.length) out.tests = function(n){ return testsView(pack, T, n, X); };
   if(S.papers.length || T.length) out.parts = function(k){ return partsView(S, wlist, slist, states, rlist, bp || {}, k); };
   if(X.length) out.extra = function(){
-    return sheetPart('Extra Use of English papers', X.map(function(P){
+    var part = sheetPart('Extra Use of English papers', X.map(function(P){
       return {n: P.n, href: paperHref(P), title: P.row.title, topics: P.row.topics, full: P.full, total: P.full ? P.score + '/' + P.max : '',
         cells: P.keys.map(function(pk){ var x = P.parts[pk]; return x ? x.score + '/' + x.max : ''; })};
-    }), ['Part 1', 'Part 2', 'Part 3', 'Part 4'], 'Paper', 'paper', 'Total', T.length ? 'Extra Use of English papers: more practice for Parts 1 to 4.' : '');
+    }), ['Part 1', 'Part 2', 'Part 3', 'Part 4'], 'Paper', 'paper', 'Total', T.length ? 'More practice for Parts 1 to 4, whenever you want it.' : '');
+    if(T.length){ var bk = el('a', 'xback', 'Back to the full tests'); bk.href = '#' + pack + '-tests'; part.insertBefore(el('h2', 'tname', 'Extra Use of English papers'), part.firstChild); part.insertBefore(bk, part.firstChild); }
+    return part;
   };
   if(S.papers.length) out.progress = function(){ return progressView(S, attempts); };
   var hasPdf = function(l){ return l.some(function(p){ return p.pdf_student || p.pdf_teacher; }); };
@@ -667,16 +682,17 @@ function home(user){
         sums[p] = summarise(p, onlyKind(lists[n], 'uoe'), bp, all, onlyKind(lists[n], 'reading'));
         secs[p] = levelSections(sums[p], attempts, onlyKind(lists[n], 'writing'), states, onlyKind(lists[n], 'speaking'), onlyKind(lists[n], 'reading'), bp);
       });
-      function keys(pack){ return SECS.filter(function(x){ return secs[pack][x[0]]; }); }
+      function keys(pack){ var l = SECS.filter(function(x){ return secs[pack][x[0]]; }); return !secs[pack].tests && secs[pack].extra ? [['extra', 'Papers']].concat(l) : l; }
       function show(pack, sec, focus){
         var ks = keys(pack), tm = /^test(\d+)$/.exec(sec || ''), pm = /^part([uws]\d)$/.exec(sec || ''), tn = tm ? Number(tm[1]) : pm ? pm[1] : 0; if(tm) sec = 'tests'; if(pm) sec = 'parts';
-        if(!ks.some(function(x){ return x[0] === sec; })) sec = ks.length ? ks[0][0] : '';
+        if(!(sec === 'extra' && secs[pack].extra) && !ks.some(function(x){ return x[0] === sec; })) sec = ks.length ? ks[0][0] : '';
+        var tab = sec === 'extra' && secs[pack].tests ? 'tests' : sec; /* the extra papers belong to Full tests */
         cur = {pack: pack, sec: sec}; document.body.setAttribute('data-lv', pack);
         owned.forEach(function(p){ btns[p].setAttribute('aria-selected', p === pack ? 'true' : 'false'); btns[p].tabIndex = p === pack ? 0 : -1; });
         stabs.textContent = '';
         var sb2 = ks.map(function(x, i){
           var tool = x[0] === 'progress' || x[0] === 'downloads', b = el('button', 'sectab' + '' + (tool ? ' tool' : '') + (x[0] === 'progress' ? ' first' : ''), x[1]); b.type = 'button'; b.id = 'sectab-' + x[0]; b.setAttribute('role', 'tab'); b.setAttribute('aria-controls', 'lvpanel');
-          b.setAttribute('aria-selected', x[0] === sec ? 'true' : 'false'); b.tabIndex = x[0] === sec ? 0 : -1;
+          b.setAttribute('aria-selected', x[0] === tab ? 'true' : 'false'); b.tabIndex = x[0] === tab ? 0 : -1;
           b.addEventListener('click', function(){ show(pack, x[0]); });
           b.addEventListener('keydown', function(e){
             var d = e.key === 'ArrowRight' ? 1 : (e.key === 'ArrowLeft' ? -1 : 0); if(!d) return;
@@ -687,7 +703,7 @@ function home(user){
         stabs.hidden = ks.length < 2;
         var on = sb2.filter(function(b){ return b.getAttribute('aria-selected') === 'true'; })[0]; if(on && on.scrollIntoView && stabs.scrollWidth > stabs.clientWidth) stabs.scrollLeft = Math.max(0, on.offsetLeft - 24);
         panel.textContent = ''; tipHide();
-        panel.setAttribute('aria-labelledby', ks.length > 1 ? 'sectab-' + sec : 'lvtab-' + pack);
+        panel.setAttribute('aria-labelledby', ks.length > 1 ? 'sectab-' + tab : 'lvtab-' + pack);
         if(sec) panel.appendChild(secs[pack][sec](tn)); else panel.appendChild(el('p', 'empty', 'Your papers will appear here.'));
         $('until').textContent = acc[pack] ? ' · ' + PACKS[pack].level + ' access until ' + fmtDate(acc[pack].expires) : '';
         try{ localStorage.setItem('jpx-level', pack); if(sec !== 'tests' && sec !== 'parts') history.replaceState(null, '', '#' + pack + '-' + sec); }catch(e){}
