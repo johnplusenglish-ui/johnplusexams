@@ -1146,12 +1146,15 @@ function taskSheet(t, pack){
   return box;
 }
 function planAndBank(t){
+  /* One numbered step per paragraph: what to write, then words to write it with (set in the paper's serif, like an answer). */
   var box = el('div', 'wplan');
+  box.appendChild(el('p', 'wplan-how', 'Work through the steps in order. Under each one are words and phrases you can use in that part of your answer.'));
+  var ol = el('ol'); box.appendChild(ol);
   (t.plan || []).forEach(function(s, i){
-    var row = el('div', 'wstage'); row.appendChild(el('b', null, s.stage)); rich(row.appendChild(el('p', null)), s.aim);
+    var row = el('li', 'wstage'); row.appendChild(el('b', null, s.stage)); rich(row.appendChild(el('p', null)), s.aim);
     var ph = ((t.bank || [])[i] || {}).phrases || [];
-    if(ph.length){ var ul = el('ul'); ph.forEach(function(x){ ul.appendChild(el('li', null, x)); }); row.appendChild(ul); }
-    box.appendChild(row);
+    if(ph.length){ var ul = el('ul'); ul.setAttribute('aria-label', 'Useful language'); ph.forEach(function(x){ ul.appendChild(el('li', null, x)); }); row.appendChild(ul); }
+    ol.appendChild(row);
   });
   return box;
 }

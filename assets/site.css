@@ -672,13 +672,15 @@ details p{margin:2px 0 14px;color:var(--soft);max-width:var(--read)}
 .app-nav a[aria-current="page"]{font-weight:600;text-decoration:none}
 .ncount{background:none;color:var(--coral-text);padding:0;min-width:0;margin-left:5px;font-size:.85rem}
 /* The writing guide and the phrase lists: one line per phrase, no boxes */
-.wplan{gap:0;margin:4px 0 14px}
-.wstage{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:0 20px;padding:16px 0;border-top:1px solid var(--rule)}.wstage:first-child{border-top:0}
-.wstage>p,.wstage>ul{grid-column:2}.wstage>p{margin:0 0 8px;color:var(--ink)}
-.wstage ul,.sbank{display:block;margin:0;padding:0;list-style:none}
-.wstage li,.sbank li{background:none;border:0;border-radius:0;padding:3px 0;font-size:1rem;color:var(--soft)}
-@media (max-width:640px){.wstage{grid-template-columns:minmax(0,1fr);gap:4px}.wstage>p,.wstage>ul{grid-column:1}}
-@container (max-width:520px){.wstage{grid-template-columns:minmax(0,1fr);gap:4px}.wstage>p,.wstage>ul{grid-column:1}}
+.wplan{display:block;margin:0 0 14px}.wplan-how{margin:2px 0 6px;color:var(--soft);font-size:.94rem}
+.wplan ol{margin:0;padding:0;list-style:none;counter-reset:st}
+.wstage{counter-increment:st;position:relative;padding:14px 0 14px 34px;border-top:1px solid var(--rule)}
+.wstage::before{content:counter(st);position:absolute;left:0;top:14px;font-weight:700;font-variant-numeric:tabular-nums}
+.wstage>b{display:block}.wstage>p{margin:2px 0 0;color:var(--ink);max-width:68ch}
+.wstage ul{display:block;margin:10px 0 0;padding:0;list-style:none;columns:2 11.5em;column-gap:28px;font:400 1.1875rem/1.35 var(--serif,"Times New Roman",Times,serif)}
+.wstage li{break-inside:avoid;background:none;border:0;border-radius:0;padding:3px 0;font-size:inherit;color:var(--ink)}
+.sbank{display:block;margin:0;padding:0;list-style:none}
+.sbank li{background:none;border:0;border-radius:0;padding:3px 0;font-size:1rem;color:var(--soft)}
 .loadfail{border:1px solid var(--line)}
 .ic{display:block}
 body{overflow-x:clip}
