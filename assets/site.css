@@ -874,3 +874,16 @@ body:is([data-page=app-home],[data-page=app-mistakes],[data-page=app-review]):no
 .gpages{display:grid;grid-template-columns:1fr 1fr;gap:clamp(.625rem,2vw,1.25rem)}.gpages img{width:100%;border:1px solid var(--line)}
 .lvother{margin-top:clamp(2rem,5vw,3rem);color:var(--soft)}
 @media (max-width:760px){.lvguide{grid-template-columns:minmax(0,1fr)}}
+
+/* The free guides */
+.gd3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(1.25rem,4vw,3rem);margin-top:1.25rem}
+.gd3 img{width:100%;border:1px solid var(--line)}.gd3 h3{font-size:1.25rem;color:var(--lvl);margin-top:1rem}.gd3 p{color:var(--soft);margin:.125rem 0 .875rem}
+@media (max-width:640px){.gd3{grid-template-columns:minmax(0,1fr);gap:0}.gd3>div{display:grid;grid-template-columns:7.5rem minmax(0,1fr);gap:1.125rem;align-items:center;padding:1.125rem 0;border-top:1px solid var(--line)}.gd3 h3{margin-top:0}}
+/* Top links: on a phone they get a line of their own, so nothing is hidden */
+.nav .links{display:flex;gap:.25rem 1.375rem}
+.nav a[aria-current]:not(.btn){font-weight:600}
+@media (max-width:640px){
+  .top .wrap:has(.links){flex-wrap:wrap;gap:0 .75rem;padding-top:.5rem}
+  .top .wrap:has(.links) .nav{display:contents}
+  .top .nav .links{order:3;flex:0 0 100%;justify-content:space-between;gap:.5rem}.top .nav .links+.btn{margin-left:auto}
+}
