@@ -1,6 +1,6 @@
 # johnplusexams.com: how it fits together
 
-- **This repo (public, GitHub Pages):** the website, the free sample paper, the sign-in pages and the exam reader. No paid papers live here.
+- **This repo (public, GitHub Pages):** the website, the free tests (free/, written by tools/publish_free.py), the sign-in pages and the exam reader. No paid papers live here.
 - **Supabase (new organisation on Pro, project "johnplusexams"):** sign-in, the paid papers, the PDFs, scores and mistakes. The rules in `supabase/schema.sql` decide who can read what.
 - **Stripe (Managed Payments):** takes the payment and acts as the seller, so it handles VAT. Its webhook tells Supabase who has paid. (Lemon Squeezy was the first plan, but it closed to new sellers in November 2026 and shuts on 31 March 2027.)
 - **Private folder `~/Documents/johnplusexams-private`:** the paper seed (`seed-c1.sql`) and the PDFs. Never commit it.

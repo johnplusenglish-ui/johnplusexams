@@ -18,7 +18,10 @@ var PACKS = {
 
 function $(id){ return document.getElementById(id); }
 function el(t, c, x){ var n = document.createElement(t); if(c) n.className = c; if(x != null) n.textContent = x; return n; }
-function qs(k){ return new URLSearchParams(location.search).get(k); }
+/* The free tests (/free/) use the same screens as the paid papers. Their pages set JPX_FREE to the id of a free paper ('b2-00',
+   'b2-w00', 'b2-s00'). There's no sign-in and nothing reaches the database: the papers are public files and answers stay in this browser. */
+var FREE = window.JPX_FREE || '';
+function qs(k){ if(FREE && k !== 'part') return k === 'id' ? FREE : null; return new URLSearchParams(location.search).get(k); }
 function showDemo(){ var d = $('demo-note'); if(d && !LIVE) d.hidden = false; }
 
 /* ---------- data layer ---------- */
@@ -96,7 +99,17 @@ var Live = {
   draftStates: function(){ return sb.from('practice_drafts').select('paper_id,q,words,finished_at').then(function(r){ if(r.error) throw r.error; return r.data; }); },
   saveDraft: function(d){ return Live.user().then(function(u){ d.user_id = u.id; d.updated_at = new Date().toISOString(); return sb.from('practice_drafts').upsert(d, {onConflict: 'user_id,paper_id,q'}); }).then(function(r){ if(r.error) throw r.error; }); }
 };
-var DB = LIVE || LS.get('jpx-test-cache', 0) ? remember(LIVE ? Live : Demo) : Demo;
+var Free = Object.assign({}, Demo, {
+  user: function(){ return Promise.resolve({email: '', id: 'free'}); },
+  index: function(){ return Promise.resolve([]); },
+  paper: function(id){ return fetch('/free/data/' + id + '.json').then(function(r){ if(!r.ok) throw new Error('missing'); return r.json(); }); },
+  attempts: function(){ return Promise.resolve([]); }, saveAttempt: function(){ return Promise.resolve(); }, saveMarks: function(){ return Promise.resolve(); },
+  mistakes: function(){ return Promise.resolve([]); }, allMistakes: function(){ return Promise.resolve([]); }, reviewer: function(){ return Promise.resolve(false); },
+  photos: function(list){ var m = {}; list.forEach(function(p){ m[p] = '/free/photos/' + p; }); return Promise.resolve(m); },
+  drafts: function(paperId){ return Promise.resolve(LS.get('jpx-free-drafts', []).filter(function(d){ return d.paper_id === paperId; })); },
+  saveDraft: function(d){ var l = LS.get('jpx-free-drafts', []).filter(function(x){ return !(x.paper_id === d.paper_id && x.q === d.q); }); d.updated_at = new Date().toISOString(); l.push(d); LS.set('jpx-free-drafts', l); return Promise.resolve(); }
+});
+var DB = FREE ? Free : LIVE || LS.get('jpx-test-cache', 0) ? remember(LIVE ? Live : Demo) : Demo;
 /* What was fetched is kept for this browser tab, so moving between pages doesn't ask for it all again. Two callers at once share
    one request. Anything you save clears the lists it changes, signing out clears everything, and review mode never uses the copy. */
 function remember(D){
@@ -187,6 +200,8 @@ function partName(pack, pk){
 }
 function readingOf(id){ return id.replace('-', '-r'); }
 function uoeOf(rid){ return rid.replace('-r', '-'); }
+var NOLOAD = 'This page did not load. Check your connection and refresh.';
+var BACKLABEL = FREE ? 'Free tests' : undefined;
 var EXAMTIME = {b2: 75, c1: 90, c2: 90};
 /* Everything My papers shows for one level, worked out from the best attempt at each part. rlist is the level's reading papers. */
 function summarise(pack, list, bp, all, rlist){
@@ -667,7 +682,7 @@ function pdfList(title, noun, list, kinds){
   sec.appendChild(ul); return sec;
 }
 /* Back from a paper: to its test, or to the extra papers. The full tests are the ones with a reading paper, 1 to 10 today. */
-function backTo(pack){ var id = qs('id') || ''; if(qs('by') === 'part' && id) return '/app/#' + pack + '-part' + byPart([], id).k; return '/app/#' + pack + '-' + (id && (kindOf(id) !== 'uoe' || numOf(id) <= 10) ? 'test' + numOf(id) : 'extra'); }
+function backTo(pack){ if(FREE) return '/free/#' + pack; var id = qs('id') || ''; if(qs('by') === 'part' && id) return '/app/#' + pack + '-part' + byPart([], id).k; return '/app/#' + pack + '-' + (id && (kindOf(id) !== 'uoe' || numOf(id) <= 10) ? 'test' + numOf(id) : 'extra'); }
 function home(user){
   $('dash').hidden = false; $('who').textContent = user.email;
   /* everything at once: the database sends an empty list for a level the account doesn't have */
@@ -733,6 +748,7 @@ function alertMsg(t){ var m = el('p', 'msg err', t); document.querySelector('mai
 
 /* The paper after this one in the same test, if the account has it. */
 function nextIn(ix, id){
+  if(FREE) return packOf(id) + (kindOf(id) === 'writing' ? '-s00' : '-w00');
   var n = numOf(id), want = kindOf(id) === 'writing' ? 'speaking' : 'writing', hit = ix.filter(function(p){ return kindOf(p.id) === want && numOf(p.id) === n; })[0]; return hit ? hit.id : '';
 }
 /* ---------- paper reader ---------- */
@@ -746,6 +762,7 @@ function reader(user){
     if(r0[1]) return Promise.all([DB.notes(id), DB.index(packOf(id))]).then(function(r1){ return reviewPaper(id, r0[0], r1[0], onlyKind(r1[1], 'uoe')); });
     return Promise.all([rdp, atp, ixp]).then(function(x){ return open(r0, x[0], x[1], x[2]); });
   }).catch(function(){
+    if(FREE){ gate.textContent = NOLOAD; return; }
     gate.innerHTML = '';
     gate.appendChild(document.createTextNode('This paper is part of a pack your account does not have yet. '));
     var pk = PACKS[packOf(id)] || PACKS.c1;
@@ -778,7 +795,7 @@ function reader(user){
     });
     var s = document.createElement('script'); s.src = '/assets/paper-engine.js?v=b0f24088'; s.onload = function(){
       if(!window.Exam) return;
-      var lv = (pk.name || '').split(' \u00b7 ')[0], o = {id: id, back: backTo(packOf(id), 'uoe'), name: x ? 'Test ' + numOf(id) : (data.tests[0] && data.tests[0].name) || 'Paper', level: lv + (x ? ' Reading and Use of English' : ' Use of English')};
+      var lv = (pk.name || '').split(' \u00b7 ')[0], o = {id: id, back: backTo(packOf(id), 'uoe'), backLabel: BACKLABEL, name: FREE ? 'Free test' : x ? 'Test ' + numOf(id) : (data.tests[0] && data.tests[0].name) || 'Paper', level: lv + (x ? ' Reading and Use of English' : ' Use of English')};
       if(!x && !by){ Exam.uoe(o); return; }
       if(x) o.reading = readingOpts(rid, x, note);
       o.part = qs('part'); o.best = function(){ return top; };
@@ -1105,7 +1122,7 @@ function card(m, t, p, it, onFixed){
 /* ---------- writing: write in the browser, then compare with two model answers ---------- */
 var CRIT = [['content', 'Content'], ['communicative', 'Communicative Achievement'], ['organisation', 'Organisation'], ['language', 'Language']];
 var TYPENAME = {essay: 'Essay', article: 'Article', email: 'Email', letter: 'Letter', report: 'Report', review: 'Review', proposal: 'Proposal'};
-function writingHref(id, review){ return '/app/writing.html?id=' + encodeURIComponent(id) + (review ? '&review=1' : ''); }
+function writingHref(id, review){ if(FREE) return '/free/' + packOf(id) + '/writing.html'; return '/app/writing.html?id=' + encodeURIComponent(id) + (review ? '&review=1' : ''); }
 /* The same count as tools/publish_writing.py: a run between spaces with a letter or a digit in it is a word. */
 function countWords(t){ return (String(t || '').match(/\S+/g) || []).filter(function(w){ return /[\p{L}\p{N}]/u.test(w); }).length; }
 function rich(box, text){
@@ -1265,6 +1282,7 @@ function writingPage(user){
     return Promise.all([rowsp, ixp]).then(function(x){ gate.remove(); writingTask(id, D, x[0], x[1]); });
   }).catch(function(e){
     console.error(e);
+    if(FREE){ gate.textContent = NOLOAD; return; }
     gate.textContent = 'This paper is part of a pack your account does not have yet. ';
     var a = el('a', null, 'See the ' + (pk.level || 'C1') + ' pack'); a.href = (pk.page || '/pricing/') + '#pricing'; gate.appendChild(a);
   });
@@ -1305,7 +1323,7 @@ function writingPage(user){
     function push(q){
       var s = st[q]; clearTimeout(timers[q]); say('Saving...');
       return DB.saveDraft({paper_id: id, q: q, body: s.body, words: countWords(s.body), finished_at: s.finished_at, self: s.self, meta: null}).then(function(){
-        s.dirty = false; failed = false; say('Saved to your account');
+        s.dirty = false; failed = false; say(FREE ? 'Saved on this device' : 'Saved to your account');
       }).catch(function(e){ console.error(e); failed = true; say('Saved on this device only. We\'ll keep trying.'); timers[q] = setTimeout(function(){ push(q); }, 20000); });
     }
     function saveMeta(){ return DB.saveDraft({paper_id: id, q: 0, body: '', words: 0, finished_at: null, self: null, meta: meta}).catch(function(){}); }
@@ -1398,7 +1416,7 @@ function writingPage(user){
       if(k === 'p2' && !view.sw){ var sw = view.sw = el('button', 'xsee', 'Choose a different question'); sw.type = 'button'; sw.addEventListener('click', function(){ meta.choice = null; F.open('p2'); }); view.left.appendChild(sw); }
       view.grow(); if(st[t.q].body && !st[t.q].finished_at) panes.show(1); foot();
     }
-    F = Exam.Frame({back: backTo(pack, 'writing'), name: by ? by.name : 'Test ' + numOf(id), level: by ? by.level : (pk.name || '').split(' \u00b7 ')[0] + ' Writing', parts: [{key: 'p1', label: '1', total: 1}, {key: 'p2', label: '2', total: 1}], moved: by ? movedTo(pack) : null, show: show});
+    F = Exam.Frame({back: backTo(pack, 'writing'), backLabel: BACKLABEL, name: by ? by.name : FREE ? 'Free test' : 'Test ' + numOf(id), level: by ? by.level : (pk.name || '').split(' \u00b7 ')[0] + ' Writing', parts: [{key: 'p1', label: '1', total: 1}, {key: 'p2', label: '2', total: 1}], moved: by ? movedTo(pack) : null, show: show});
     window.addEventListener('resize', function(){ if(view) view.grow(); });
     badges(); F.open(by ? qs('part') : meta.part === 'p2' || (st[t1.q].finished_at && !meta.part) ? 'p2' : 'p1');
   }
@@ -1456,7 +1474,7 @@ function flagBox(host, id, q, part, by, count, label, words){
 }
 /* The Writing section on My papers. */
 /* ---------- speaking: go through the test part by part, then compare with model answers ---------- */
-function speakingHref(id, review){ return '/app/speaking.html?id=' + encodeURIComponent(id) + (review ? '&review=1' : ''); }
+function speakingHref(id, review){ if(FREE) return '/free/' + packOf(id) + '/speaking.html'; return '/app/speaking.html?id=' + encodeURIComponent(id) + (review ? '&review=1' : ''); }
 function cap(s){ s = String(s || '').trim(); return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
 function stop(s){ s = String(s || '').trim(); return /[.?!]$/.test(s) ? s : s + '.'; }
 function qText(x){ return typeof x === 'string' ? x : (x.q + (x.follow && x.follow.length ? ' (' + x.follow.join(' ') + ')' : '')); }
@@ -1689,6 +1707,7 @@ function speakingPage(user){
     return Promise.all([rowsp, ixp]).then(function(x){ gate.remove(); speakingPaper(id, D, x[0], urls, x[1]); });
   }).catch(function(e){
     console.error(e);
+    if(FREE){ gate.textContent = NOLOAD; return; }
     gate.textContent = 'This test is part of a pack your account does not have yet. ';
     var a = el('a', null, 'See the ' + (pk.level || 'C1') + ' pack'); a.href = (pk.page || '/pricing/') + '#pricing'; gate.appendChild(a);
   });
@@ -1699,11 +1718,11 @@ function speakingPage(user){
     $('sback').href = backTo(pack, 'speaking');
     var parts = sParts(pack), steps = sSteps(D, pack), seen = {};
     rows.forEach(function(x){ if(x.q > 0 && x.finished_at) seen[x.q] = true; });
-    var by = byPart(ix, id), built = {}, F = Exam.Frame({back: backTo(pack, 'speaking'), name: by ? by.name : 'Test ' + numOf(id), level: by ? by.level : (pk.name || '').split(' \u00b7 ')[0] + ' Speaking', show: show, parts: parts.map(function(p, i){ return {key: p, label: String(i + 1), total: 1}; }), moved: by ? movedTo(pack) : null});
+    var by = byPart(ix, id), built = {}, F = Exam.Frame({back: backTo(pack, 'speaking'), backLabel: BACKLABEL, name: by ? by.name : FREE ? 'Free test' : 'Test ' + numOf(id), level: by ? by.level : (pk.name || '').split(' \u00b7 ')[0] + ' Speaking', show: show, parts: parts.map(function(p, i){ return {key: p, label: String(i + 1), total: 1}; }), moved: by ? movedTo(pack) : null});
     function badges(){ parts.forEach(function(p, i){ F.badge(p, seen[i + 1] ? 'Seen' : '', 'marked', seen[i + 1] ? 'model answers seen' : ''); if(!seen[i + 1]) F.badge(p, '', '', ''); }); }
     function show(p, stage, foot, open){
       var n = parts.indexOf(p) + 1, x = built[p];
-      if(!x){ x = built[p] = {q: el('div', 'xin'), a: el('div', 'xin')}; x.q.appendChild(el('h1', 'xpart', 'Part ' + n)); x.q.appendChild(el('p', 'xkind', SPARTNAME[pack][p])); x.q.appendChild(sPartBody(steps, p, urls, false)); x.a.appendChild(el('h2', 'xpart', 'Model answers')); x.a.appendChild(sAnswers(D, pack, p)); }
+      if(!x){ x = built[p] = {q: el('div', 'xin'), a: el('div', 'xin')}; x.q.appendChild(el('h1', 'xpart', 'Part ' + n)); x.q.appendChild(el('p', 'xkind', SPARTNAME[pack][p])); x.q.appendChild(sPartBody(steps, p, urls, false)); x.a.appendChild(el('h2', 'xpart', 'Model answers')); x.a.appendChild(sAnswers(D, pack, p)); if(FREE && p === parts[parts.length - 1]){ var fb = el('p', 'freeend', 'That\'s the end of the free test. The ' + PACKS[pack].level + ' pack has 10 more. '), fa = el('a', null, 'See the price'); fa.href = '/pricing/'; fb.appendChild(fa); x.a.appendChild(fb); } }
       stage.className = 'xstage'; stage.textContent = ''; delete stage.dataset.pane;
       if(open){ var P = Exam.Panes(stage, ['Questions', 'Model answers']); P.text.appendChild(x.q); P.qs.appendChild(x.a); P.show(1); }
       else { var pg = el('div', 'xpage'); stage.classList.add('one'); pg.appendChild(x.q); stage.appendChild(pg); }
@@ -1916,6 +1935,7 @@ function readingPage(user){
     ro.part = qs('part'); ro.back = backTo(pack, 'uoe'); ro.name = D.name || 'Reading paper'; ro.level = (pk.name || '').split(' \u00b7 ')[0]; Exam.reading(ro);
   }).catch(function(e){
     console.error(e);
+    if(FREE){ gate.textContent = NOLOAD; return; }
     gate.textContent = 'This paper is part of a pack your account does not have yet. ';
     var a = el('a', null, 'See the ' + (pk.level || 'C1') + ' pack'); a.href = (pk.page || '/pricing/') + '#pricing'; gate.appendChild(a);
   }); }
@@ -1959,6 +1979,7 @@ function appNav(user){
 
 /* ---------- boot ---------- */
 function boot(){
+  if(FREE) return (function(){ document.body.setAttribute('data-lv', packOf(FREE)); var u = {email: '', id: 'free'}; if(PAGE === 'app-writing') writingPage(u); else if(PAGE === 'app-speaking') speakingPage(u); else reader(u); })();
   /* each exam has its own colour: green for B2, blue for C1, purple for C2 */
   var lv0 = packOf(qs('id') || ''); if(PACKS[lv0]) document.body.setAttribute('data-lv', lv0);
   /* On the real site, no connection to the account means a script did not load: say so, never fall back to the demo. */

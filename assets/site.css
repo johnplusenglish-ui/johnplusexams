@@ -770,3 +770,10 @@ body[data-page="app-home"] .top{border-bottom-color:var(--line)}
 @media (max-width:359px){.top .wrap{gap:.5rem;padding-left:.75rem;padding-right:.75rem}.top .logo{font-size:.94rem}.top .logo-icon{display:none}.nav.app-nav{gap:.375rem}.nav.app-nav a:not(.btn){font-size:.875rem}.app-nav .btn.small{font-size:.875rem}.sspider{column-gap:.0625rem}}
 .top .logo{min-height:2.75rem}
 .sslines{max-width:100%}
+
+/* Free tests */
+.tryit{display:inline-flex;align-items:center;min-height:2.75rem;font-size:.94rem}
+.freelv{margin-top:clamp(2.25rem,5vw,3.25rem);scroll-margin-top:1rem}.freelv h2{color:var(--lvl);margin-bottom:.75rem}
+.tbl.free th{width:17rem;white-space:normal}.tbl.free td{color:var(--soft)}.tbl.free th span{display:block;margin-top:2px;color:var(--soft);font:400 .94rem/1.4 var(--text)}
+.freebuy{margin-top:.875rem;color:var(--soft)}
+@media (max-width:760px){.tbl.free,.tbl.free tbody{display:block}.tbl.free tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.125rem 1rem;align-items:center;padding:1rem 0;border-bottom:1px solid var(--rule)}.tbl.free th,.tbl.free td{display:block;width:auto;border:0;padding:0}.tbl.free td{grid-column:1}.tbl.free .go{grid-column:2;grid-row:1/3}}

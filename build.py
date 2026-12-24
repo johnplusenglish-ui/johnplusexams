@@ -51,7 +51,7 @@ HEAD = """<!doctype html>
 # Visitors see the shop; signed-in pages (app: true) see the app's own links instead.
 NAV_PUBLIC = """<nav class="nav" aria-label="Main">
     <a href="/#levels"{c1}>Exams</a>
-    <a class="hide-sm" href="/sample/c1-use-of-english.html">Free paper</a>
+    <a class="hide-sm" href="/free/"{free}>Free test</a>
     <a class="hide-sm" href="/pricing/"{pricing}>Pricing</a>
     <a class="btn small" href="/app/" data-account>Sign in</a>
   </nav>"""
@@ -108,7 +108,7 @@ def build():
         if app:
             navhtml = NAV_APP.format(home=cur if pg in ("app-home", "app-writing", "app-speaking", "app-reading") else "", mistakes=cur if pg == "app-mistakes" else "", review=cur if pg == "app-review" else "")
         else:
-            navhtml = NAV_PUBLIC.format(c1=cur if nav == "c1" else "", pricing=cur if nav == "pricing" else "")
+            navhtml = NAV_PUBLIC.format(free=cur if nav == "free" else "", c1=cur if nav == "c1" else "", pricing=cur if nav == "pricing" else "")
         html = HEAD.format(nav=navhtml, title=meta["title"], description=meta["description"].replace('"', "&quot;"), url=url, site=SITE,
                            fonts=FONTS, warm=CONNECT if app else "", extra_head=meta.get("head", ""), body_attr=' data-page="%s"' % meta.get("page", nav or "page"))
         html += body.strip() + "\n" + FOOT.format(scripts=scripts)
@@ -121,7 +121,7 @@ def build():
     # sitemap of public pages
     pub = [p for p in out if not p.startswith("app/")]
     sm = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
-    for p in pub + ["sample/c1-use-of-english.html"]:
+    for p in pub:
         sm.append("  <url><loc>%s/%s</loc></url>" % (SITE, re.sub(r"index\.html$", "", p)))
     sm.append("</urlset>")
     open(os.path.join(ROOT, "sitemap.xml"), "w").write("\n".join(sm) + "\n")
@@ -165,23 +165,24 @@ def build_reader():
     print("built app/paper.html and assets/paper-engine.js")
 
 
-def build_sample():
-    """sample/c1-use-of-english.html: the free paper, the same exam page as the paid papers with its paper
-    (src/sample-c1.json) baked in. It needs no sign-in and saves nothing to an account."""
-    t = open(os.path.join(ROOT, "src/paper_template.html"), encoding="utf-8").read()
-    data = json.load(open(os.path.join(ROOT, "src/sample-c1.json"), encoding="utf-8"))
-    js = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-    i, j = t.index("<script>"), t.rindex("</script>")
-    ver = hashlib.md5(open(os.path.join(ROOT, "assets/paper-engine.js"), "rb").read()).hexdigest()[:8]
-    page = t[:i] + ('<script>window.__PAPER__ = %s;</script>\n<script src="/assets/paper-engine.js?v=%s"></script>\n'
-        "<script>if(window.Exam) Exam.uoe({id: 'c1-sample', back: '/', backLabel: 'johnplusexams', name: 'Free paper', level: 'C1 Advanced', finish: {href: '/c1-use-of-english/#pricing', label: 'See the C1 pack'}});</script>\n") % (js, ver) + t[j + len("</script>"):]
-    page = page.replace("</head>", '<link rel="stylesheet" href="/assets/exam.css">\n<script src="/assets/exam.js"></script>\n</head>', 1)
-    page = page.replace("__TITLE__", "Reading and Use of English, C1 Advanced")
-    page = page.replace('<meta name="viewport"', '<link rel="icon" href="/favicon.svg" type="image/svg+xml">\n<meta name="viewport"', 1)
-    for bad in ("—", "–"):
-        assert bad not in page, "dash in the free paper"
-    open(os.path.join(ROOT, "sample/c1-use-of-english.html"), "w", encoding="utf-8").write(page)
-    print("built sample/c1-use-of-english.html")
+def build_free():
+    """free/<pack>/: the free tests, on the same screens as the paid papers. The papers are public files in free/data, written by
+    tools/publish_free.py. The pages set JPX_FREE, so app.js asks for no sign-in and saves only in this browser."""
+    paper = open(os.path.join(ROOT, "app/paper.html"), encoding="utf-8").read()
+    for pack, level in (("b2", "B2 First"), ("c1", "C1 Advanced"), ("c2", "C2 Proficiency")):
+        for kind, name, pid in (("use-of-english", "Reading and Use of English", "00"), ("writing", "Writing", "w00"), ("speaking", "Speaking", "s00")):
+            page = paper if kind == "use-of-english" else open(os.path.join(ROOT, "app/%s.html" % kind), encoding="utf-8").read()
+            page = page.replace(CONNECT, "").replace('<script src="%s"></script>\n' % SUPABASE_JS, "<script>window.JPX_FREE = '%s-%s';</script>\n" % (pack, pid))
+            assert "JPX_FREE" in page and "supabase-js" not in page
+            page = re.sub(r"<title>.*?</title>", "<title>Free %s %s test · johnplusexams</title>" % (level, name), page)
+            page = page.replace("/app/%s.html" % kind, "/free/%s/%s.html" % (pack, kind)).replace('href="/app/">&larr; My papers', 'href="/free/">&larr; Free test')
+            dest = os.path.join(ROOT, "free", pack, kind + ".html"); os.makedirs(os.path.dirname(dest), exist_ok=True)
+            open(dest, "w", encoding="utf-8").write(page)
+    # the first free paper lived here; old links go to the new free test
+    open(os.path.join(ROOT, "sample/c1-use-of-english.html"), "w", encoding="utf-8").write(
+        '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Free C1 test · johnplusexams</title>'
+        '<link rel="canonical" href="%s/free/"><meta http-equiv="refresh" content="0;url=/free/#c1"></head><body><p><a href="/free/#c1">Go to the free C1 test</a></p></body></html>\n' % SITE)
+    print("built 9 free pages")
 
 
 def stamp():
@@ -208,5 +209,5 @@ def stamp():
 if __name__ == "__main__":
     build()
     build_reader()
-    build_sample()
+    build_free()
     stamp()
