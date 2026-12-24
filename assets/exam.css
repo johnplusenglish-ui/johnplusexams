@@ -302,4 +302,4 @@ body.x{--b:var(--lvl);--bl:var(--lvt)}
 /* On a phone a part shows its count once you've started it, so the row is easy to read. */
 @media (max-width:899px){.xtab .xtc.zero{visibility:hidden}}
 .x .exps .res>.ok{color:var(--g)}.x .exps .res>.bad{color:var(--c)}.x .exps .res>.half{color:#7A4D00}
-@media (max-width:359px){.xbar{padding:0 .5rem;gap:0 .5rem}.xname b{font-size:.94rem}.xclock{padding:2px 0}.xbar .xbtn{padding:.5rem .625rem}.xstage .sheet{padding-left:.75rem;padding-right:.75rem}}
+@media (max-width:359px){.xbar{padding:0 .5rem;gap:0 .5rem}.xname b{font-size:.94rem}.xclock{padding:2px 0}.xbar .xbtn{padding:.5rem .625rem}.xstage .sheet{padding-left:.75rem;padding-right:.75rem}.xstage .gw{white-space:normal}}

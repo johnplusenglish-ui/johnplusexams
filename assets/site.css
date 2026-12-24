@@ -767,5 +767,6 @@ body[data-page="app-home"] .top{border-bottom-color:var(--line)}
 @media (max-width:640px){.ms.onecol tbody tr:has(.tot:empty) .t{grid-column:2}.tstrip:has(.tdone){flex-wrap:wrap}.tdone{margin-left:0;flex-basis:100%}}
 
 /* The smallest phones: the top line and the speaking prompts fit without sliding. */
-@media (max-width:359px){.top .wrap{gap:.5rem;padding-left:.75rem;padding-right:.75rem}.top .logo{font-size:1rem;gap:.25rem}.top .logo-icon{width:1.125rem;height:1.125rem}.app-nav{gap:.375rem}.sspider{column-gap:.0625rem}}
+@media (max-width:359px){.top .wrap{gap:.5rem;padding-left:.75rem;padding-right:.75rem}.top .logo{font-size:.94rem}.top .logo-icon{display:none}.nav.app-nav{gap:.375rem}.nav.app-nav a:not(.btn){font-size:.875rem}.app-nav .btn.small{font-size:.875rem}.sspider{column-gap:.0625rem}}
 .top .logo{min-height:2.75rem}
+.sslines{max-width:100%}
