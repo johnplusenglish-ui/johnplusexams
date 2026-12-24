@@ -265,14 +265,14 @@ function pgTop(S, fin, sc){
 function trendMax(S){ var xs = T10(S), l = S.papers.filter(function(P){ return !xs || P.reading; }); return !xs || S.papers.some(function(P){ return !P.reading && P.full; }) ? S.papers.length : l[l.length - 1].n; }
 function drawTrend(box, S, fin){
   box.textContent = '';
-  var W = Math.max(280, box.clientWidth), H = 230, l = 30, rt = 16, t = 24, b = 28, n = trendMax(S);
+  var big = (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16, W = Math.max(280, box.clientWidth / big), H = 230, l = 30, rt = 16, t = 24, b = 28, n = trendMax(S);
   var INK = '#0B0D12', SOFT = '#6B7185', RULE = '#E3E6EC', SKY = '#2176FF';
   var pts = fin.map(function(P){ return {P: P, v: pct(P.score, P.max)}; });
   var lo = Math.min(40, Math.floor(Math.min.apply(null, pts.map(function(q){ return q.v; })) / 20) * 20);
   function X(i){ return l + (n === 1 ? (W - l - rt) / 2 : (i - 1) * (W - l - rt) / (n - 1)); }
   function Y(v){ return t + (100 - v) * (H - t - b) / (100 - lo); }
   var s = svgEl('svg', {viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Score for each finished paper: ' + pts.map(function(q){ return 'Paper ' + q.P.n + ' ' + q.v + '%'; }).join(', ')});
-  function txt(x, y, a, v, at){ var e = svgEl('text', Object.assign({x: x, y: y, 'text-anchor': a, fill: SOFT, 'font-size': 11.5, 'font-family': 'Inter,sans-serif'}, at || {})); e.textContent = v; s.appendChild(e); return e; }
+  function txt(x, y, a, v, at){ var e = svgEl('text', Object.assign({x: x, y: y, 'text-anchor': a, fill: SOFT, 'font-size': 13, 'font-family': 'Inter,sans-serif'}, at || {})); e.textContent = v; s.appendChild(e); return e; }
   for(var v = lo; v <= 100; v += 20){ s.appendChild(svgEl('line', {x1: l, x2: W - rt, y1: Y(v), y2: Y(v), stroke: v === lo ? INK : RULE, 'stroke-width': 1})); txt(l - 8, Y(v) + 4, 'end', v); }
   if(lo < PASS){ s.appendChild(svgEl('line', {x1: l, x2: W - rt, y1: Y(PASS), y2: Y(PASS), stroke: SOFT, 'stroke-width': 1, 'stroke-dasharray': '2 4'})); txt(W - rt, Y(PASS) + 14, 'end', 'Pass, about ' + PASS + '%'); }
   var every = n > 24 ? 4 : n > 12 ? 2 : 1;
@@ -281,7 +281,7 @@ function drawTrend(box, S, fin){
   if(pts.length > 1) s.appendChild(svgEl('path', {d: d, fill: 'none', stroke: INK, 'stroke-width': 1.75, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', pathLength: 1, 'class': 'pg-tline'}));
   pts.forEach(function(q){ if(q !== last) s.appendChild(svgEl('circle', {cx: X(q.P.n), cy: Y(q.v), r: 3, fill: '#fff', stroke: INK, 'stroke-width': 1.75})); });
   s.appendChild(svgEl('circle', {cx: X(last.P.n), cy: Y(last.v), r: 5.5, fill: SKY, stroke: '#fff', 'stroke-width': 2}));
-  txt(Math.max(l + 14, Math.min(X(last.P.n), W - rt - 14)), Y(last.v) - 13, 'middle', last.v + '%', {fill: INK, 'font-size': 13, 'font-weight': 600, 'font-family': 'Outfit,sans-serif'});
+  txt(Math.max(l + 14, Math.min(X(last.P.n), W - rt - 14)), Y(last.v) - 13, 'middle', last.v + '%', {fill: INK, 'font-size': 14, 'font-weight': 600, 'font-family': 'Outfit,sans-serif'});
   var cross = svgEl('line', {y1: t, y2: H - b, stroke: INK, 'stroke-width': 1, visibility: 'hidden'}), hot = svgEl('circle', {r: 5.5, fill: SKY, stroke: '#fff', 'stroke-width': 2, visibility: 'hidden'});
   s.appendChild(cross); s.appendChild(hot);
   var hit = svgEl('rect', {x: l - 10, y: 0, width: W - l - rt + 20, height: H - b, fill: 'transparent'}); hit.style.cursor = 'pointer'; s.appendChild(hit);
@@ -776,7 +776,7 @@ function reader(user){
       });
       DB.saveMarks(id, rows);
     });
-    var s = document.createElement('script'); s.src = '/assets/paper-engine.js?v=9a21da40'; s.onload = function(){
+    var s = document.createElement('script'); s.src = '/assets/paper-engine.js?v=b0f24088'; s.onload = function(){
       if(!window.Exam) return;
       var lv = (pk.name || '').split(' \u00b7 ')[0], o = {id: id, back: backTo(packOf(id), 'uoe'), name: x ? 'Test ' + numOf(id) : (data.tests[0] && data.tests[0].name) || 'Paper', level: lv + (x ? ' Reading and Use of English' : ' Use of English')};
       if(!x && !by){ Exam.uoe(o); return; }
@@ -844,7 +844,7 @@ function reviewPaper(id, data, notes, index){
   if(done) end.appendChild(el('p', 'st', 'You have already marked this paper as checked.'));
   var paper = $('paper'); paper.parentNode.insertBefore(end, paper.nextSibling);
   count();
-  var s = document.createElement('script'); s.src = '/assets/paper-engine.js?v=9a21da40'; document.body.appendChild(s);
+  var s = document.createElement('script'); s.src = '/assets/paper-engine.js?v=b0f24088'; document.body.appendChild(s);
 }
 
 function reviewPage(user){
@@ -1066,7 +1066,7 @@ function card(m, t, p, it, onFixed){
     ctx.appendChild(document.createTextNode(s[1] || ''));
   }
   box.appendChild(ctx);
-  box.appendChild(el('p', 'was', 'You wrote: ' + (m.given || '(blank)')));
+  box.appendChild(el('p', 'was', (pk === 'part1' ? 'You chose: ' : 'You wrote: ') + (m.given || '(blank)')));
   var fb = el('p', 'fix'); fb.hidden = true;
   var row = el('div', 'row'), picked = null;
   if(pk === 'part1'){

@@ -53,7 +53,7 @@ function Frame(o){
     stage.className = 'xstage'; o.show(k, stage, foot);
   }
   function count(k, done, res){
-    var t = tabs[k]; if(!t) return; t.g.classList.toggle('marked', !!res); t.g.classList.toggle('full', !res && done === t.p.total); t.c.classList.add('n');
+    var t = tabs[k]; if(!t) return; t.g.classList.toggle('marked', !!res); t.g.classList.toggle('full', !res && done === t.p.total); t.c.classList.add('n'); t.c.classList.toggle('zero', !res && !done);
     t.c.textContent = res ? res.score + '/' + res.max : done + ' of ' + t.p.total;
     t.b.setAttribute('aria-label', 'Part ' + t.p.label + ', ' + (res ? 'you scored ' + res.score + ' out of ' + res.max : done + ' of ' + t.p.total + ' answered'));
   }
@@ -201,7 +201,7 @@ function reading(o, F0){
     function matching(){
       var labs = p.sections.map(function(s){ return s.label; }), hd = {};
       var jump = el('div', 'xjump'); jump.setAttribute('role', 'group'); jump.setAttribute('aria-label', 'Go to a section'); jump.appendChild(el('span', null, 'Go to'));
-      p.sections.forEach(function(s){ var j = btn(null, s.label); j.setAttribute('aria-label', 'Go to section ' + s.label + (s.name ? ', ' + s.name : '')); j.addEventListener('click', function(){ into(A, hd[s.label], 'sec'); var y = hd[s.label]; A.scrollTo({top: A.scrollTop + y.getBoundingClientRect().top - A.getBoundingClientRect().top - 62, behavior: calm() ? 'auto' : 'smooth'}); }); jump.appendChild(j); });
+      p.sections.forEach(function(s){ var j = btn(null, s.label); j.setAttribute('aria-label', 'Go to section ' + s.label + (s.name ? ', ' + s.name : '')); j.addEventListener('click', function(){ into(A, hd[s.label], 'sec'); var y = hd[s.label]; A.scrollTo({top: A.scrollTop + y.getBoundingClientRect().top - A.getBoundingClientRect().top - jump.offsetHeight - 6, behavior: calm() ? 'auto' : 'smooth'}); }); jump.appendChild(j); });
       inA.appendChild(jump);
       p.sections.forEach(function(s){ var d = el('div', 'xsec'), h = el('h2', null, s.label); d.appendChild(h); if(s.name) h.after(el('p', 'xsn', s.name)); hd[s.label] = h; var b = el('div', 'xread'); o.paras(b, s.text, evs().filter(function(e){ return e.sec === s.label; })); tag(b); d.appendChild(b); inA.appendChild(d); });
       inB.appendChild(el('p', 'xlead', p.lead));

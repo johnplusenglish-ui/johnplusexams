@@ -292,7 +292,7 @@ function keyItem(pk, it){
   if(pk === 'part4' && it.alts && it.alts.length) b.appendChild(el('div', 'alt', 'Also accepted: ' + it.alts.map(plainK).join('; ')));
   if(it.explain) b.appendChild(rich('div', 'kx', it.explain));
   if(it.tests) b.appendChild(el('div', 'm', 'Tests: ' + it.tests));
-  if(it.why) b.appendChild(el('div', 'm', 'Why not the others: ' + it.why));
+  if(it.why) b.appendChild(el('div', 'm', 'Why not the others: ' + it.why.replace(/([^.?!])$/, '$1.')));
   li.appendChild(b); return li;
 }
 /* Review mode (John checking a paper): the key for each part sits under that part, always open,
@@ -436,17 +436,17 @@ function showExps(pk, marks){
     var mk = marks[i], li = el('li'); li.appendChild(el('div', 'no', String(it.q)));
     var b = el('div'), r = el('p', 'res');
     var cls = mk.full ? 'ok' : (mk.part ? 'half' : 'bad');
-    r.appendChild(el('span', cls, mk.full ? 'Right: ' : (mk.part ? 'Half right: ' : 'Not right: ')));
+    r.appendChild(el('span', cls, mk.full ? 'Right: ' : (mk.part ? 'Half right: ' : mk.v ? 'Not right: ' : 'Not answered. ')));
     var dk = pk === 'part4' ? detailK(it, mk.v) : null;
     if(dk && !mk.full){
-      r.appendChild(document.createTextNode('you wrote ' + yourText(pk, it, mk.v) + '. Answer: ')); r.appendChild(halvesK(dk));
+      r.appendChild(document.createTextNode((mk.v ? 'you wrote ' + yourText(pk, it, mk.v) + '. ' : '') + 'Answer: ')); r.appendChild(halvesK(dk));
       b.appendChild(r); b.appendChild(el('p', 'm', halvesWords(dk)));
     } else {
-      r.appendChild(document.createTextNode(mk.full ? (pk === 'part1' ? ansText(pk, it) : mk.v.trim()) : 'you wrote ' + yourText(pk, it, mk.v) + '. Answer: ' + ansText(pk, it)));
+      r.appendChild(document.createTextNode(mk.full ? (pk === 'part1' ? ansText(pk, it) : mk.v.trim()) : (mk.v ? (pk === 'part1' ? 'you chose ' : 'you wrote ') + yourText(pk, it, mk.v) + '. ' : '') + 'Answer: ' + ansText(pk, it)));
       b.appendChild(r);
     }
     if(it.explain) b.appendChild(rich('p', 'ex', it.explain));
-    if(pk === 'part1' && it.why) b.appendChild(el('p', 'm', 'Why not the others: ' + it.why));
+    if(pk === 'part1' && it.why) b.appendChild(el('p', 'm', 'Why not the others: ' + it.why.replace(/([^.?!])$/, '$1.')));
     if(pk === 'part4' && it.alts && it.alts.length) b.appendChild(el('p', 'm', 'Also accepted: ' + it.alts.map(plainK).join('; ')));
     li.appendChild(b); ol.appendChild(li);
   });

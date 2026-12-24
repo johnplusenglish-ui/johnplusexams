@@ -74,7 +74,7 @@ FOOT = """</main>
     <a href="/privacy/">Privacy</a>
     <a href="https://www.instagram.com/johnplusenglish/" rel="noopener">Instagram</a>
   </nav>
-  <p class="disclaimer">johnplusexams is an independent practice resource and is not affiliated with or endorsed by Cambridge University Press &amp; Assessment. B2 First and C1 Advanced are names of Cambridge English Qualifications, used here only to say which exam the material prepares for.</p>
+  <p class="disclaimer">johnplusexams is an independent practice resource and is not affiliated with or endorsed by Cambridge University Press &amp; Assessment. B2 First, C1 Advanced and C2 Proficiency are names of Cambridge English Qualifications, used here only to say which exam the material prepares for.</p>
 </div></footer>
 <script type="speculationrules">{{"prefetch":[{{"where":{{"href_matches":"/*"}},"eagerness":"moderate"}}]}}</script>
 {scripts}</body>
