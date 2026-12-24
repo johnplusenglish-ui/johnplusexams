@@ -72,6 +72,12 @@ One file is one test: `ls-<pack>-l<batch>-<NN>.json`, published as `<pack>-l01` 
 - The matching part has `speakers` (five blocks with one script each) and `tasks` (one at B2, two at C1 and C2), each with `lead`, `options` A to H and `items`.
 - `evidence` is copied exactly from the script. After checking, the site shows the transcript with it marked.
 
+**Publishing.** `python3 tools/publish_listening.py SOURCE.json <pack>-l01.json --sound FOLDER` checks a test (counts, numbering, every `evidence` in its script, reasons, options, dashes) and writes what the screen reads, without the voice notes. Both files stay in the private folder. The screen is `listening` in `assets/exam.js`; the page is `app/listening.html?id=c1-l01`.
+
+- Finished recordings sit in the private bucket at `<pack>/listening/<id>/`: `p1-1.mp3` up for Part 1, then `p2.mp3`, `p3.mp3`, `p4.mp3`. One file for each part, already joined, with no second hearing: the screen plays it twice.
+- With no file for a part, the screen says the recording isn't ready and the questions still work.
+- Scores are saved for each part. Listening mistakes don't go to My Mistakes yet.
+
 ## 6. The recordings
 
 John makes the voices with Google's Gemini speech model. What we know:

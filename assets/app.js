@@ -57,6 +57,7 @@ var Demo = {
   resolve: function(paperId, q){ var l = LS.get('jpx-demo-mistakes', []); l.forEach(function(m){ if(m.paper_id === paperId && m.q === q) m.resolved = true; }); LS.set('jpx-demo-mistakes', l); return Promise.resolve(); },
   pdf: function(path){ return Promise.resolve('/private-demo/pdf/' + path.split('/').pop()); },
   photos: function(list){ var m = {}; list.forEach(function(p){ m[p] = '/private-demo/' + p; }); return Promise.resolve(m); },
+  sound: function(path){ return Promise.resolve('/private-demo/' + path); },
   reviewer: function(){ return Promise.resolve(true); },
   notes: function(paperId){ return Promise.resolve(LS.get('jpx-demo-notes', []).filter(function(n){ return !paperId || n.paper_id === paperId; })); },
   setNote: function(n){ var l = LS.get('jpx-demo-notes', []).filter(function(x){ return !(x.paper_id === n.paper_id && x.q === n.q); }); n.updated_at = new Date().toISOString(); l.push(n); LS.set('jpx-demo-notes', l); return Promise.resolve(); },
@@ -91,6 +92,8 @@ var Live = {
   pdf: function(path, saveAs){ return sb.storage.from('pdfs').createSignedUrl(path, 3600, saveAs ? {download: saveAs} : undefined).then(function(r){ if(r.error) throw r.error; return r.data.signedUrl; }); },
   /* The speaking photos, from the same private bucket as the PDFs: links for all of them in one request. */
   photos: function(list){ return sb.storage.from('pdfs').createSignedUrls(list, 3600).then(function(r){ if(r.error) throw r.error; var m = {}; r.data.forEach(function(x){ if(x.signedUrl) m[x.path] = x.signedUrl; }); return m; }); },
+  /* A listening recording, from the same private bucket. The link lasts three hours, longer than the test. */
+  sound: function(path){ return sb.storage.from('pdfs').createSignedUrl(path, 10800).then(function(r){ if(r.error) throw r.error; return r.data.signedUrl; }); },
   /* Review mode is for the people listed in the reviewers table; the database decides, not this file. */
   reviewer: function(){ return sb.from('reviewers').select('email').limit(1).then(function(r){ return !r.error && !!(r.data && r.data.length); }).catch(function(){ return false; }); },
   notes: function(paperId){ var q = sb.from('review_notes').select('paper_id,q,part,status,note,updated_at'); if(paperId) q = q.eq('paper_id', paperId); return q.order('paper_id').order('q').then(function(r){ if(r.error) throw r.error; return r.data; }); },
@@ -108,6 +111,7 @@ var Free = Object.assign({}, Demo, {
   attempts: function(){ return Promise.resolve([]); }, saveAttempt: function(){ return Promise.resolve(); }, saveMarks: function(){ return Promise.resolve(); },
   mistakes: function(){ return Promise.resolve([]); }, allMistakes: function(){ return Promise.resolve([]); }, reviewer: function(){ return Promise.resolve(false); },
   photos: function(list){ var m = {}; list.forEach(function(p){ m[p] = '/free/photos/' + p; }); return Promise.resolve(m); },
+  sound: function(path){ return Promise.resolve('/free/sound/' + path); },
   drafts: function(paperId){ return Promise.resolve(LS.get('jpx-free-drafts', []).filter(function(d){ return d.paper_id === paperId; })); },
   saveDraft: function(d){ var l = LS.get('jpx-free-drafts', []).filter(function(x){ return !(x.paper_id === d.paper_id && x.q === d.q); }); d.updated_at = new Date().toISOString(); l.push(d); LS.set('jpx-free-drafts', l); return Promise.resolve(); }
 });
@@ -165,8 +169,8 @@ function access(ents){
 }
 function fmtDate(s){ try{ return new Date(s).toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric'}); }catch(e){ return s; } }
 function packOf(id){ return (id || '').split('-')[0]; }
-/* What a paper is, from its id: 'c1-07' is Use of English, 'c1-w07' writing, 'c1-s07' speaking, 'c1-r07' reading. */
-function kindOf(id){ var m = /-([wsr])\d+$/.exec(id || ''); return m ? {w: 'writing', s: 'speaking', r: 'reading'}[m[1]] : 'uoe'; }
+/* What a paper is, from its id: 'c1-07' is Use of English, 'c1-w07' writing, 'c1-s07' speaking, 'c1-r07' reading, 'c1-l07' listening. */
+function kindOf(id){ var m = /-([wsrl])\d+$/.exec(id || ''); return m ? {w: 'writing', s: 'speaking', r: 'reading', l: 'listening'}[m[1]] : 'uoe'; }
 function onlyKind(list, kind){ return (list || []).filter(function(p){ return kindOf(p.id) === kind; }); }
 
 /* ---------- sign in ---------- */
@@ -521,14 +525,14 @@ function secHead(title, side){
   var h = el('div', 'sheet-head'); h.style.borderColor = 'var(--ink)'; h.appendChild(el('h2', null, title)); if(side) h.appendChild(el('span', 'lv', side)); return h;
 }
 /* A full test is the whole exam under one number: test 3 is 'c1-03' with 'c1-r03', then 'c1-w03', listening and 'c1-s03'.
-   There are no listening papers yet, so its place is kept. A paper the account can't see yet keeps its place in the same way. */
+   A paper the account can't see yet, or one that isn't made yet, keeps its place as Coming soon. */
 function numOf(id){ return Number(/(\d+)$/.exec(id)[1]); }
 var PAPERTIME = {
   b2: {uoe: '1 hour 15 minutes', writing: '1 hour 20 minutes', listening: 'About 40 minutes', speaking: '14 minutes'},
   c1: {uoe: '1 hour 30 minutes', writing: '1 hour 30 minutes', listening: 'About 40 minutes', speaking: '15 minutes'},
   c2: {uoe: '1 hour 30 minutes', writing: '1 hour 30 minutes', listening: 'About 40 minutes', speaking: '16 minutes'}
 };
-function tests(S, wlist, slist, states){
+function tests(S, wlist, slist, states, llist, bp){
   var by = {}, at = {}, pack = S.pack; states.forEach(function(d){ (by[d.paper_id] = by[d.paper_id] || {})[d.q] = d; });
   function t(n){ return at[n] = at[n] || {n: n, papers: {}}; }
   function parts(n){ var a = []; for(var i = 1; i <= n; i++) a.push('Part ' + i); return a; }
@@ -539,6 +543,10 @@ function tests(S, wlist, slist, states){
   wlist.forEach(function(p){
     var d = by[p.id] || {}, one = function(qs){ var f = qs.some(function(q){ return d[q] && d[q].finished_at; }), w = qs.some(function(q){ return d[q] && d[q].words; }); return f ? 'Done' : w ? 'Draft' : ''; }, c = [one([1]), one([2, 3, 4])];
     t(numOf(p.id)).papers.writing = {href: writingHref(p.id), title: p.title, cols: parts(2), cells: c, full: c[0] === 'Done' && c[1] === 'Done', total: ''};
+  });
+  (llist || []).forEach(function(p){
+    var sc = 0, mx = 0, c = PKS.map(function(k){ var x = bp[p.id + '|' + k]; if(!x) return ''; sc += x.score; mx += x.max; return x.score + '/' + x.max; }), f = c.every(Boolean);
+    t(numOf(p.id)).papers.listening = {href: listeningHref(p.id), title: p.title, cols: parts(4), cells: c, full: f, total: f ? sc + '/' + mx : ''};
   });
   slist.forEach(function(p){
     var d = by[p.id] || {}, np = sParts(pack).length, c = parts(np).map(function(x, j){ return d[j + 1] && d[j + 1].finished_at ? 'Done' : ''; });
@@ -564,7 +572,7 @@ function testsView(pack, T, n, X){
     var t = T.filter(function(x){ return x.n === k; })[0]; Object.keys(bs).forEach(function(x){ if(Number(x) === k) bs[x].setAttribute('aria-current', 'true'); else bs[x].removeAttribute('aria-current'); });
     try{ localStorage.setItem(KEY, String(k)); history.replaceState(null, '', '#' + pack + '-test' + k); }catch(e){}
     warm(k); body.textContent = ''; body.appendChild(el('h2', 'tname', 'Test ' + k));
-    var next = ['uoe', 'writing', 'speaking'].filter(function(x){ return t.papers[x] && !t.papers[x].full; })[0];
+    var next = ['uoe', 'writing', 'listening', 'speaking'].filter(function(x){ return t.papers[x] && !t.papers[x].full; })[0];
     [['uoe', 'Reading and Use of English'], ['writing', 'Writing'], ['listening', 'Listening'], ['speaking', 'Speaking']].forEach(function(x){
       var P = t.papers[x[0]], r = el('div', 'tpaper' + (P ? '' : ' soon')), h = el('div', 'thead'), hd = el('h3');
       if(P){ var a = el('a', null, x[1]); a.href = P.href; hd.appendChild(a); } else hd.textContent = x[1];
@@ -578,26 +586,26 @@ function testsView(pack, T, n, X){
     });
   }
   /* fetch the open test's papers while the student is looking at the list, so they open at once */
-  function warm(k){ clearTimeout(warm.t); warm.t = setTimeout(function(){ ['-', '-r', '-w', '-s'].forEach(function(x){ if(LIVE) DB.paper(pack + x + ('0' + k).slice(-2)).catch(function(){}); }); }, 600); }
+  function warm(k){ clearTimeout(warm.t); warm.t = setTimeout(function(){ ['-', '-r', '-w', '-s'].concat((T.filter(function(t){ return t.n === k; })[0] || {papers: {}}).papers.listening ? ['-l'] : []).forEach(function(x){ if(LIVE) DB.paper(pack + x + ('0' + k).slice(-2)).catch(function(){}); }); }, 600); }
   var saved = 0; try{ saved = Number(localStorage.getItem(KEY)); }catch(e){}
   var has = function(k){ return !!bs[k]; }, first = T.filter(function(t){ return !t.full; })[0] || T[0];
   open(has(n) ? n : has(saved) && !T.filter(function(t){ return t.n === saved; })[0].full ? saved : first.n);
   return box;
 }
-/* By part: choose a kind of task, then do it in one paper after another. Keys: u1 to u8 (Reading and Use of English), w1 and w2, s1 to s4. */
+/* By part: choose a kind of task, then do it in one paper after another. Keys: u1 to u8 (Reading and Use of English), w1 and w2, l1 to l4, s1 to s4. */
 function partHref(id, k){
-  var n = k.slice(1), base = k[0] === 'w' ? '/app/writing.html?id=' + id + '&part=p' + n : k[0] === 's' ? '/app/speaking.html?id=' + id + '&part=part' + n : '/app/paper.html?id=' + (kindOf(id) === 'reading' ? uoeOf(id) : id) + '&part=part' + n;
+  var n = k.slice(1), base = k[0] === 'w' ? '/app/writing.html?id=' + id + '&part=p' + n : k[0] === 's' ? '/app/speaking.html?id=' + id + '&part=part' + n : k[0] === 'l' ? '/app/listening.html?id=' + id + '&part=part' + n : '/app/paper.html?id=' + (kindOf(id) === 'reading' ? uoeOf(id) : id) + '&part=part' + n;
   return base + '&by=part';
 }
 function partList(ix, pack, k){
-  var kind = k[0] === 'w' ? 'writing' : k[0] === 's' ? 'speaking' : Number(k[1]) > 4 ? 'reading' : 'uoe'; return onlyKind(ix, kind);
+  var kind = k[0] === 'w' ? 'writing' : k[0] === 's' ? 'speaking' : k[0] === 'l' ? 'listening' : Number(k[1]) > 4 ? 'reading' : 'uoe'; return onlyKind(ix, kind);
 }
-function partTitle(pack, k){ var n = k.slice(1); return k[0] === 'w' ? (n === '1' ? 'Essay' : 'Choose one question') : k[0] === 's' ? SPARTNAME[pack]['part' + n] : partName(pack, 'part' + n); }
+function partTitle(pack, k){ var n = k.slice(1); return k[0] === 'w' ? (n === '1' ? 'Essay' : 'Choose one question') : k[0] === 's' ? SPARTNAME[pack]['part' + n] : k[0] === 'l' ? lPartName(pack, n) : partName(pack, 'part' + n); }
 /* When a paper was opened from By part: its own name, the way back and the same part of the next paper. */
 function byPart(ix, id){
   if(qs('by') !== 'part') return null;
-  var kind = kindOf(id), pt = qs('part') || '', k = (kind === 'writing' ? 'w' : kind === 'speaking' ? 's' : 'u') + pt.replace(/\D/g, ''), pack = packOf(id), l = partList(ix || [], pack, k), i = l.map(function(p){ return numOf(p.id); }).indexOf(numOf(id)), nx = l[i + 1];
-  return {k: k, name: 'Paper ' + numOf(id), level: (PACKS[pack].name || '').split(' \u00b7 ')[0] + (k[0] === 'w' ? ' Writing' : k[0] === 's' ? ' Speaking' : l.length && numOf(id) > 10 ? ' Use of English' : ' Reading and Use of English'),
+  var kind = kindOf(id), pt = qs('part') || '', k = (kind === 'writing' ? 'w' : kind === 'speaking' ? 's' : kind === 'listening' ? 'l' : 'u') + pt.replace(/\D/g, ''), pack = packOf(id), l = partList(ix || [], pack, k), i = l.map(function(p){ return numOf(p.id); }).indexOf(numOf(id)), nx = l[i + 1];
+  return {k: k, name: 'Paper ' + numOf(id), level: (PACKS[pack].name || '').split(' \u00b7 ')[0] + (k[0] === 'w' ? ' Writing' : k[0] === 's' ? ' Speaking' : k[0] === 'l' ? ' Listening' : l.length && numOf(id) > 10 ? ' Use of English' : ' Reading and Use of English'),
     finish: nx ? {href: partHref(nx.id, k), label: 'Next: paper ' + numOf(nx.id)} : {href: '/app/#' + pack + '-part' + k, label: 'Finish'}};
 }
 /* The other parts of the paper stay one tap away; the address, the way back and the next paper follow the part in view. */
@@ -606,10 +614,10 @@ function movedTo(pack){
 }
 /* The numbers of the extra papers (no reading half), or null when the pack has no full tests to put first. */
 function T10(S){ var x = {}, full = 0, n = 0; S.papers.forEach(function(P){ if(P.reading) full++; else { x[numOf(P.row.id)] = true; n++; } }); return full && n ? x : null; }
-function partsView(S, wlist, slist, states, rlist, bp, k){
+function partsView(S, wlist, slist, states, rlist, bp, k, llist){
   var pack = S.pack, box = el('section'), pick = el('div', 'ppick'), body = el('div'), KEY = 'jpx-part-' + pack, bs = {}, by = {}; box.setAttribute('aria-label', 'By part');
   states.forEach(function(d){ (by[d.paper_id] = by[d.paper_id] || {})[d.q] = d; });
-  var ulist = S.papers.map(function(P){ return P.row; }), all = ulist.concat(rlist, wlist, slist), groups = [['Reading and Use of English', 'u', rlist.length ? S.keys.length : 4], ['Writing', 'w', wlist.length ? 2 : 0], ['Speaking', 's', slist.length ? sParts(pack).length : 0]];
+  var ulist = S.papers.map(function(P){ return P.row; }), all = ulist.concat(rlist, wlist, slist, llist || []), groups = [['Reading and Use of English', 'u', rlist.length ? S.keys.length : 4], ['Writing', 'w', wlist.length ? 2 : 0], ['Listening', 'l', (llist || []).length ? 4 : 0], ['Speaking', 's', slist.length ? sParts(pack).length : 0]];
   groups.forEach(function(g){
     if(!g[2]) return; var row = el('div', 'prow1'), nums = el('div', 'tnums'); row.appendChild(el('span', 'tlab', g[0])); nums.setAttribute('role', 'group'); nums.setAttribute('aria-label', g[0] + ', choose a part');
     for(var i = 1; i <= g[2]; i++) (function(key, n){ var b = el('button', 'tnum', String(n)); b.type = 'button'; b.setAttribute('aria-label', g[0] + ' Part ' + n + ', ' + partTitle(pack, key)); b.addEventListener('click', function(){ open(key); }); bs[key] = b; nums.appendChild(b); })(g[1] + i, i);
@@ -621,7 +629,8 @@ function partsView(S, wlist, slist, states, rlist, bp, k){
     try{ localStorage.setItem(KEY, key); history.replaceState(null, '', '#' + pack + '-part' + key); }catch(e){}
     var n = Number(key.slice(1)), t = key[0], list = partList(all, pack, key), rows = list.map(function(p){
       var v = '', full = false, title = p.title, tp = String(p.topics || '').split(' \u00b7 '), d = by[p.id] || {};
-      if(t === 'u'){ var x = bp[p.id + '|part' + n]; if(x){ v = x.score + '/' + x.max; full = true; } var j = n > 4 ? n - 5 : n - 1; title = n === 4 ? 'Paper ' + numOf(p.id) : j ? tp[j - 1] || p.title : p.title; }
+      if(t === 'l'){ var y = bp[p.id + '|part' + n]; if(y){ v = y.score + '/' + y.max; full = true; } title = tp[n - 1] || p.title; }
+      else if(t === 'u'){ var x = bp[p.id + '|part' + n]; if(x){ v = x.score + '/' + x.max; full = true; } var j = n > 4 ? n - 5 : n - 1; title = n === 4 ? 'Paper ' + numOf(p.id) : j ? tp[j - 1] || p.title : p.title; }
       else if(t === 'w'){ var q = n === 1 ? [1] : [2, 3, 4]; full = q.some(function(a){ return d[a] && d[a].finished_at; }); v = full ? 'Done' : q.some(function(a){ return d[a] && d[a].words; }) ? 'Draft' : ''; }
       else { full = !!(d[n] && d[n].finished_at); v = full ? 'Done' : ''; }
       return {n: numOf(p.id), href: partHref(p.id, key), title: cap(title), topics: '', cells: [v], full: full, begun: !!v, total: ''};
@@ -630,19 +639,19 @@ function partsView(S, wlist, slist, states, rlist, bp, k){
     var xs = T10(S), more = xs ? rows.filter(function(r){ return xs[r.n]; }) : [], main = rows.filter(function(r){ return more.indexOf(r) < 0; });
     var nx = rows.filter(function(r){ return !r.full; })[0], set = nx && more.indexOf(nx) >= 0 ? more : main, dn = set.filter(function(r){ return r.full; }).length;
     if(nx) body.appendChild(nextLine('paper', nx.n, nx.title, dn + ' of ' + set.length + (set === more ? ' extra papers done' : ' done'), nx.begun, nx.href));
-    var sheet = function(label, l){ var ms = markSheet(label, [t === 'u' ? 'Best score' : 'Done'], 'Paper', l, ''); ms.classList.add('onecol'); return ms; };
+    var sheet = function(label, l){ var ms = markSheet(label, [t === 'u' || t === 'l' ? 'Best score' : 'Done'], 'Paper', l, ''); ms.classList.add('onecol'); return ms; };
     body.appendChild(sheet('Part ' + n + ' in every test', main));
     if(more.length){ var d2 = el('details', 'pmore'); d2.appendChild(el('summary', null, more.length + ' extra papers')); d2.appendChild(sheet('Part ' + n + ' in the extra papers', more)); d2.open = set === more; body.appendChild(d2); }
   }
   var saved = ''; try{ saved = localStorage.getItem(KEY); }catch(e){}
   open(bs[k] ? k : bs[saved] ? saved : 'u1'); return box;
 }
-function levelSections(S, attempts, wlist, states, slist, rlist, bp){
-  rlist = rlist || [];
+function levelSections(S, attempts, wlist, states, slist, rlist, bp, llist){
+  rlist = rlist || []; llist = llist || [];
   var pack = S.pack, out = {};
-  var T = tests(S, wlist, slist, states), X = S.papers.filter(function(P){ return !P.reading; });
+  var T = tests(S, wlist, slist, states, llist, bp || {}), X = S.papers.filter(function(P){ return !P.reading; });
   if(T.length) out.tests = function(n){ return testsView(pack, T, n, X); };
-  if(S.papers.length || T.length) out.parts = function(k){ return partsView(S, wlist, slist, states, rlist, bp || {}, k); };
+  if(S.papers.length || T.length) out.parts = function(k){ return partsView(S, wlist, slist, states, rlist, bp || {}, k, llist); };
   if(X.length) out.extra = function(){
     var part = sheetPart('Extra Use of English papers', X.map(function(P){
       return {n: P.n, href: paperHref(P), title: P.row.title, topics: P.row.topics, full: P.full, total: P.full ? P.score + '/' + P.max : '',
@@ -654,7 +663,7 @@ function levelSections(S, attempts, wlist, states, slist, rlist, bp){
   if(S.papers.length) out.progress = function(){ return progressView(S, attempts); };
   var hasPdf = function(l){ return l.some(function(p){ return p.pdf_student || p.pdf_teacher; }); };
   var uoePdf = S.papers.some(function(P){ return P.row.pdf_student || P.row.pdf_teacher; });
-  if(uoePdf || hasPdf(wlist) || hasPdf(slist) || hasPdf(rlist)) out.downloads = function(){
+  if(uoePdf || hasPdf(wlist) || hasPdf(slist) || hasPdf(rlist) || hasPdf(llist)) out.downloads = function(){
     var box = el('div', 'stack');
     if(uoePdf){
       var ps = el('section', 'sheet pdfs'); ps.setAttribute('aria-label', 'Use of English PDFs');
@@ -665,6 +674,7 @@ function levelSections(S, attempts, wlist, states, slist, rlist, bp){
     }
     if(hasPdf(rlist)) box.appendChild(pdfList('Reading', 'reading paper', rlist, [['pdf_student', 'Paper'], ['pdf_teacher', 'Answers and explanations']]));
     if(hasPdf(wlist)) box.appendChild(pdfList('Writing', 'writing paper', wlist, [['pdf_student', 'Paper'], ['pdf_teacher', 'Models and comments']]));
+    if(hasPdf(llist)) box.appendChild(pdfList('Listening', 'listening paper', llist, [['pdf_student', 'Paper'], ['pdf_teacher', 'Script and answers']]));
     if(hasPdf(slist)) box.appendChild(pdfList('Speaking', 'speaking test', slist, [['pdf_student', 'Candidate paper'], ['pdf_teacher', 'Examiner\'s script and models']]));
     return box;
   };
@@ -705,11 +715,11 @@ function home(user){
       var states = rr[0], lists = rr.slice(1), sums = {}, secs = {}, tabs = $('lvtabs'), stabs = $('sectabs'), panel = $('lvpanel'), btns = {}, cur = {}, shown = false;
       owned.forEach(function(p, n){
         sums[p] = summarise(p, onlyKind(lists[n], 'uoe'), bp, all, onlyKind(lists[n], 'reading'));
-        secs[p] = levelSections(sums[p], attempts, onlyKind(lists[n], 'writing'), states, onlyKind(lists[n], 'speaking'), onlyKind(lists[n], 'reading'), bp);
+        secs[p] = levelSections(sums[p], attempts, onlyKind(lists[n], 'writing'), states, onlyKind(lists[n], 'speaking'), onlyKind(lists[n], 'reading'), bp, onlyKind(lists[n], 'listening'));
       });
       function keys(pack){ var l = SECS.filter(function(x){ return secs[pack][x[0]]; }); return !secs[pack].tests && secs[pack].extra ? [['extra', 'Papers']].concat(l) : l; }
       function show(pack, sec, focus){
-        var ks = keys(pack), tm = /^test(\d+)$/.exec(sec || ''), pm = /^part([uws]\d)$/.exec(sec || ''), tn = tm ? Number(tm[1]) : pm ? pm[1] : 0; if(tm) sec = 'tests'; if(pm) sec = 'parts';
+        var ks = keys(pack), tm = /^test(\d+)$/.exec(sec || ''), pm = /^part([uwsl]\d)$/.exec(sec || ''), tn = tm ? Number(tm[1]) : pm ? pm[1] : 0; if(tm) sec = 'tests'; if(pm) sec = 'parts';
         if(!(sec === 'extra' && secs[pack].extra) && !ks.some(function(x){ return x[0] === sec; })) sec = ks.length ? ks[0][0] : '';
         var tab = sec === 'extra' && secs[pack].tests ? 'tests' : sec; /* the extra papers belong to Full tests */
         cur = {pack: pack, sec: sec}; document.body.setAttribute('data-lv', pack);
@@ -759,8 +769,9 @@ function alertMsg(t){ var m = el('p', 'msg err', t); document.querySelector('mai
 
 /* The paper after this one in the same test, if the account has it. */
 function nextIn(ix, id){
-  if(FREE) return packOf(id) + (kindOf(id) === 'writing' ? '-s00' : '-w00');
-  var n = numOf(id), want = kindOf(id) === 'writing' ? 'speaking' : 'writing', hit = ix.filter(function(p){ return kindOf(p.id) === want && numOf(p.id) === n; })[0]; return hit ? hit.id : '';
+  if(FREE) return packOf(id) + (/writing|listening/.test(kindOf(id)) ? '-s00' : '-w00');
+  var n = numOf(id), want = {writing: ['listening', 'speaking'], listening: ['speaking']}[kindOf(id)] || ['writing'], out = '';
+  want.forEach(function(w){ var hit = ix.filter(function(p){ return kindOf(p.id) === w && numOf(p.id) === n; })[0]; if(!out && hit) out = hit.id; }); return out;
 }
 /* ---------- paper reader ---------- */
 function reader(user){
@@ -1447,7 +1458,7 @@ function writingPage(user){
       var a = el('div', 'xacts'); a.appendChild(view.again); a.appendChild(view.fin); F.foot.appendChild(a);
       if(by){ if(st[view.t.q].finished_at){ var bf = byPart(ix, id).finish, nb = el('a', 'xbtn main', bf.label); nb.href = bf.href; a.appendChild(nb); } return; }
       if(st[view.t.q].finished_at && now === 'p1'){ var nx = el('button', 'xbtn main', 'Next: Part 2'); nx.type = 'button'; nx.addEventListener('click', function(){ F.open('p2'); }); a.appendChild(nx); }
-      if(st[view.t.q].finished_at && now === 'p2' && after){ var ns = el('a', 'xbtn main', 'Next: Speaking'); ns.href = speakingHref(after); a.appendChild(ns); }
+      if(st[view.t.q].finished_at && now === 'p2' && after){ var lk = kindOf(after) === 'listening', ns = el('a', 'xbtn main', lk ? 'Next: Listening' : 'Next: Speaking'); ns.href = lk ? listeningHref(after) : speakingHref(after); a.appendChild(ns); }
     }
     function show(k, stage){
       now = k; meta.part = k; view = null;
@@ -2017,6 +2028,24 @@ function readingPage(user){
     root.appendChild(end); count();
   }
 }
+/* ---------- listening: the exam screen draws it; answers stay in this browser and each checked part is saved as a score ---------- */
+function listeningHref(id){ return '/app/listening.html?id=' + encodeURIComponent(id); }
+function lPartName(pack, n){ return (pack === 'b2' ? ['Short extracts', 'Sentence completion', 'Matching', 'Interview'] : ['Three extracts', 'Sentence completion', 'Interview or discussion', 'Matching'])[n - 1]; }
+function listeningPage(user){
+  var id = qs('id'), gate = $('lgate'), pack = packOf(id), pk = PACKS[pack] || {};
+  if(!user){ gate.textContent = 'Sign in to open this paper. '; var a = el('a', null, 'Sign in'); a.href = '/app/'; gate.appendChild(a); return; }
+  Promise.all([DB.paper(id), DB.index(pack).catch(function(){ return []; })]).then(function(r){
+    if(!window.Exam || !Exam.listening){ gate.textContent = NOLOAD; return; }
+    var D = r[0], ix = r[1], KEY = 'jpx-ls-' + id, st = LS.get(KEY, {}), by = byPart(ix, id), nx = nextIn(ix, id), lv = (pk.name || '').split(' \u00b7 ')[0]; st.a = st.a || {}; st.done = st.done || {};
+    document.title = 'Listening \u00b7 ' + lv + ' \u00b7 johnplusexams'; $('ls').hidden = true;
+    Exam.listening({data: D, id: id, pack: pack, state: st, save: function(){ LS.set(KEY, st); }, sound: DB.sound, paras: rParas, part: qs('part'), back: backTo(pack), backLabel: BACKLABEL, name: by ? by.name : FREE ? 'Free test' : 'Test ' + numOf(id), level: by ? by.level : lv + ' Listening', moved: by ? movedTo(pack) : null,
+      finish: by ? function(){ return byPart(ix, id).finish; } : nx ? {href: speakingHref(nx), label: 'Next: Speaking'} : undefined,
+      checked: function(k, res){ if(res.any) DB.saveAttempt({paper_id: id, part: k, score: res.score, max: res.max}); }});
+  }).catch(function(e){
+    console.error(e); if(FREE){ gate.textContent = NOLOAD; return; }
+    gate.textContent = 'This paper is part of a pack your account does not have yet. '; var a = el('a', null, 'See the ' + (pk.level || 'C1') + ' pack'); a.href = (pk.page || '/pricing/') + '#pricing'; gate.appendChild(a);
+  });
+}
 /* The header on signed-in pages: Sign out, the count on My Mistakes, and Review for reviewers. */
 function navParts(){ return {so: document.querySelector('[data-signout]'), mc: document.querySelector('[data-mcount]'), rv: document.querySelector('[data-reviewer]')}; }
 function navCount(mc, n){ mc.textContent = n ? String(n) : ''; mc.classList.toggle('long', n > 99); }
@@ -2118,6 +2147,7 @@ function boot(){
     else if(PAGE === 'app-writing') writingPage(user);
     else if(PAGE === 'app-speaking') speakingPage(user);
     else if(PAGE === 'app-reading') readingPage(user);
+    else if(PAGE === 'app-listening') listeningPage(user);
   });
 }
 if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();

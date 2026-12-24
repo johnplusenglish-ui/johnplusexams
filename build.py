@@ -110,11 +110,11 @@ def build():
         pg = meta.get("page", "")
         cur = ' aria-current="page"'
         if app:
-            navhtml = NAV_APP.format(home=cur if pg in ("app-home", "app-writing", "app-speaking", "app-reading") else "", mistakes=cur if pg == "app-mistakes" else "", review=cur if pg == "app-review" else "")
+            navhtml = NAV_APP.format(home=cur if pg in ("app-home", "app-writing", "app-speaking", "app-listening", "app-reading") else "", mistakes=cur if pg == "app-mistakes" else "", review=cur if pg == "app-review" else "")
         else:
             navhtml = NAV_PUBLIC.format(free=cur if nav == "free" else "", c1=cur if nav == "c1" else "", pricing=cur if nav == "pricing" else "")
         html = HEAD.format(nav=navhtml, title=meta["title"], description=meta["description"].replace('"', "&quot;"), url=url, site=SITE,
-                           fonts=FONTS, warm=CONNECT if app else "", extra_head=meta.get("head", "") + (PRE if pg in ("app-writing", "app-speaking") else ""), body_attr=' data-page="%s"' % meta.get("page", nav or "page"))
+                           fonts=FONTS, warm=CONNECT if app else "", extra_head=meta.get("head", "") + (PRE if pg in ("app-writing", "app-speaking", "app-listening") else ""), body_attr=' data-page="%s"' % meta.get("page", nav or "page"))
         html += body.strip() + "\n" + FOOT.format(scripts=scripts)
         for bad in ("—", "–"):
             assert bad not in html, "dash in %s" % f
