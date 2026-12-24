@@ -849,3 +849,12 @@ body:is([data-page=app-home],[data-page=app-mistakes],[data-page=app-review]):no
   }
 }
 @media (prefers-reduced-motion:reduce){.wait{animation:none}.lvband,:is(.btn,.sectab,.lvtab,.tnum,.mkpart,.opt,.mkline):hover{transition-duration:.01ms}}
+
+/* The level menu: the open level is big and bold, the others are light, and they brighten when you point at them.
+   Keyboard users see a line under the name instead of a box round it. */
+.lvband .lvtab:not([aria-selected=true]):not([data-on="1"]){font-weight:400;color:rgba(255,255,255,.72)}
+.lvband .lvtab:not([aria-selected=true]):not([data-on="1"]):hover{color:#fff;transition:color .12s ease-out}
+.lvband .lvtab:focus-visible{outline:none;color:#fff;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:.25em}
+/* a three-figure count of mistakes makes room for itself on a phone */
+@media (max-width:440px){.top:has(.ncount.long) .logo-icon{display:none}}
+@media (max-width:359px){.ncount.long{display:none}}
