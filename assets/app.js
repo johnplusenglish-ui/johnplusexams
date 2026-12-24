@@ -39,6 +39,7 @@ var Demo = {
   },
   index: function(pack){ return fetch('/private-demo/' + pack + '-index.json').then(function(r){ if(!r.ok) throw 0; return r.json(); }).catch(function(){ return []; }); },
   paper: function(id){ return fetch('/private-demo/' + id + '.json').then(function(r){ if(!r.ok) throw new Error('missing'); return r.json(); }); },
+  papers: function(ids){ return Promise.all(ids.map(function(i){ return Demo.paper(i).catch(function(){ return null; }); })).then(function(l){ var m = {}; ids.forEach(function(i, n){ if(l[n]) m[i] = l[n]; }); return m; }); },
   attempts: function(){ return Promise.resolve(LS.get('jpx-demo-attempts', [])); },
   saveAttempt: function(a){ var l = LS.get('jpx-demo-attempts', []); a.created_at = new Date().toISOString(); l.push(a); LS.set('jpx-demo-attempts', l); return Promise.resolve(); },
   mistakes: function(){ return Promise.resolve(LS.get('jpx-demo-mistakes', []).filter(function(m){ return !m.resolved; })); },
@@ -71,6 +72,7 @@ var Live = {
   entitlements: function(){ return sb.from('entitlements').select('product,expires_at').gt('expires_at', new Date().toISOString()).then(function(r){ if(r.error) throw r.error; return r.data; }); },
   index: function(pack){ return sb.from('paper_index').select('id,title,topics,sort,pdf_student,pdf_teacher').eq('pack', pack).order('sort').then(function(r){ if(r.error) throw r.error; return r.data; }); },
   paper: function(id){ return sb.from('papers').select('data').eq('id', id).maybeSingle().then(function(r){ if(r.error) throw r.error; if(!r.data) throw new Error('locked'); return r.data.data; }); },
+  papers: function(ids){ return sb.from('papers').select('id,data').in('id', ids).then(function(r){ if(r.error) throw r.error; var m = {}; r.data.forEach(function(x){ m[x.id] = x.data; }); return m; }); },
   attempts: function(){ return sb.from('attempts').select('paper_id,part,score,max,created_at').order('created_at').then(function(r){ if(r.error) throw r.error; return r.data; }); },
   saveAttempt: function(a){ return Live.user().then(function(u){ a.user_id = u.id; return sb.from('attempts').insert(a); }); },
   allMistakes: function(){ return sb.from('mistakes').select('paper_id,part,q,given,resolved,updated_at').order('updated_at', {ascending: false}).then(function(r){ if(r.error) throw r.error; return r.data; }); },
@@ -113,7 +115,7 @@ var DB = FREE ? Free : LIVE || LS.get('jpx-test-cache', 0) ? remember(LIVE ? Liv
 /* What was fetched is kept for this browser tab, so moving between pages doesn't ask for it all again. Two callers at once share
    one request. Anything you save clears the lists it changes, signing out clears everything, and review mode never uses the copy. */
 function remember(D){
-  var PRE = 'jpx-c:', flying = {}, M = Object.create(D), REVIEW = qs('review') === '1' || (document.body.getAttribute('data-page') === 'app-review'), MIN = 60000;
+  var PRE = 'jpx-c:', flying = {}, M = Object.create(D), REVIEW = qs('review') === '1', MIN = 60000;
   function read(k, ttl){ try{ var v = JSON.parse(sessionStorage.getItem(PRE + k)); return v && Date.now() - v.t < ttl ? v : null; }catch(e){ return null; } }
   function drop(re){ try{ Object.keys(sessionStorage).forEach(function(k){ if(k.indexOf(PRE) === 0 && (!re || re.test(k.slice(PRE.length)))) sessionStorage.removeItem(k); }); }catch(e){} }
   function write(k, d){ var v = JSON.stringify({t: Date.now(), d: d}); try{ sessionStorage.setItem(PRE + k, v); }catch(e){ drop(/^paper:/); try{ sessionStorage.setItem(PRE + k, v); }catch(e2){} } }
@@ -127,6 +129,12 @@ function remember(D){
   M.entitlements = function(){ return keep('ent', 10 * MIN, D.entitlements, some); };
   M.index = function(p){ return keep('index:' + p, 10 * MIN, function(){ return D.index(p); }, some); };
   M.paper = function(id){ return keep('paper:' + id, 15 * MIN, function(){ return D.paper(id); }).then(function(d){ return JSON.parse(JSON.stringify(d)); }); };
+  /* Several papers in one request: the ones already here come from the copy. */
+  M.papers = function(ids){
+    var got = {}, need = ids.filter(function(i){ var v = REVIEW ? null : read('paper:' + i, 15 * MIN); if(v) got[i] = v.d; return !v; });
+    if(!need.length) return Promise.resolve(got);
+    return D.papers(need).then(function(m){ Object.keys(m).forEach(function(i){ got[i] = m[i]; if(!REVIEW) write('paper:' + i, m[i]); }); return got; });
+  };
   M.attempts = function(){ return keep('attempts', 2 * MIN, D.attempts); };
   M.allMistakes = function(){ return keep('mistakes', 2 * MIN, D.allMistakes); };
   M.draftStates = function(){ return keep('drafts', 2 * MIN, D.draftStates); };
@@ -683,6 +691,8 @@ function pdfList(title, noun, list, kinds){
 }
 /* Back from a paper: to its test, or to the extra papers. The full tests are the ones with a reading paper, 1 to 10 today. */
 function backTo(pack){ if(FREE) return '/free/#' + pack; var id = qs('id') || ''; if(qs('by') === 'part' && id) return '/app/#' + pack + '-part' + byPart([], id).k; return '/app/#' + pack + '-' + (id && (kindOf(id) !== 'uoe' || numOf(id) <= 10) ? 'test' + numOf(id) : 'extra'); }
+var homeHash = null;
+window.addEventListener('hashchange', function(){ if(PAGE === 'app-home' && homeHash) homeHash(); });
 function home(user){
   $('dash').hidden = false; $('who').textContent = user.email;
   /* everything at once: the database sends an empty list for a level the account doesn't have */
@@ -692,7 +702,7 @@ function home(user){
     var owned = Object.keys(PACKS).filter(function(p){ return acc[p]; });
     if(!owned.length){ $('noaccess').hidden = false; return; }
     return Promise.all([drafts].concat(owned.map(function(p){ return ixs[p]; }))).then(function(rr){
-      var states = rr[0], lists = rr.slice(1), sums = {}, secs = {}, tabs = $('lvtabs'), stabs = $('sectabs'), panel = $('lvpanel'), btns = {}, cur = {};
+      var states = rr[0], lists = rr.slice(1), sums = {}, secs = {}, tabs = $('lvtabs'), stabs = $('sectabs'), panel = $('lvpanel'), btns = {}, cur = {}, shown = false;
       owned.forEach(function(p, n){
         sums[p] = summarise(p, onlyKind(lists[n], 'uoe'), bp, all, onlyKind(lists[n], 'reading'));
         secs[p] = levelSections(sums[p], attempts, onlyKind(lists[n], 'writing'), states, onlyKind(lists[n], 'speaking'), onlyKind(lists[n], 'reading'), bp);
@@ -719,6 +729,7 @@ function home(user){
         var on = sb2.filter(function(b){ return b.getAttribute('aria-selected') === 'true'; })[0]; if(on && on.scrollIntoView && stabs.scrollWidth > stabs.clientWidth) stabs.scrollLeft = Math.max(0, on.offsetLeft - 24);
         panel.textContent = ''; tipHide();
         panel.setAttribute('aria-labelledby', ks.length > 1 ? 'sectab-' + tab : 'lvtab-' + pack);
+        panel.classList.remove('swap'); if(shown){ void panel.offsetWidth; panel.classList.add('swap'); } shown = true;
         if(sec) panel.appendChild(secs[pack][sec](tn)); else panel.appendChild(el('p', 'empty', 'Your papers will appear here.'));
         $('until').textContent = acc[pack] ? ' · ' + PACKS[pack].level + ' access until ' + fmtDate(acc[pack].expires) : '';
         try{ localStorage.setItem('jpx-level', pack); if(sec !== 'tests' && sec !== 'parts') history.replaceState(null, '', '#' + pack + '-' + sec); }catch(e){}
@@ -740,7 +751,7 @@ function home(user){
       var last = attempts.length ? packOf(attempts[attempts.length - 1].paper_id) : null;
       var start = m && owned.indexOf(m[1]) >= 0 ? m[1] : (owned.indexOf(saved) >= 0 ? saved : (owned.indexOf(last) >= 0 ? last : owned[0]));
       show(start, m ? m[2] : 'tests');
-      window.addEventListener('hashchange', function(){ var h = /^#(b2|c1|c2)-(\w+)$/.exec(location.hash); if(h && owned.indexOf(h[1]) >= 0) show(h[1], h[2]); });
+      homeHash = function(){ var h = /^#(b2|c1|c2)-(\w+)$/.exec(location.hash); if(h && owned.indexOf(h[1]) >= 0) show(h[1], h[2]); };
     });
   }).catch(function(e){ $('lvwrap').hidden = false; $('lvpanel').appendChild(el('p', 'msg err', 'Your papers could not be loaded. Check your connection and refresh.')); console.error(e); });
 }
@@ -999,23 +1010,24 @@ function mistakesPage(user){
         var c = left(lv, k).length, b = el('button', 'mkpart'); b.type = 'button'; b.disabled = !c && k !== part; b.appendChild(el('span', 'mkp', 'Part ' + k.slice(4))); b.appendChild(el('span', 'mkn', String(c)));
         b.setAttribute('aria-pressed', k === part ? 'true' : 'false'); b.setAttribute('aria-label', 'Part ' + k.slice(4) + ', ' + partName(lv, k) + ', ' + c + ' to fix'); b.addEventListener('click', function(){ openPart(k); }); pick.appendChild(b);
       });
-      var mc = document.querySelector('[data-mcount]'), t = rows.filter(function(r){ return !r.done && !r.lost; }).length; if(mc) mc.textContent = t ? String(t) : '';
+      var mc = document.querySelector('[data-mcount]'), t = rows.filter(function(r){ return !r.done && !r.lost; }).length; if(mc) mc.textContent = t ? String(t) : ''; navKeep('count', t);
     }
 
     /* ---- one part: only its own papers are fetched ---- */
     function openPart(k){
       var l = lv; part = k; try{ localStorage.setItem('jpx-mistakes-' + l, k); }catch(e){}
       counts(); body.textContent = ''; if(!left(l, k).length){ body.appendChild(el('p', 'empty', 'All fixed. Nothing left to review here.')); return; }
-      body.appendChild(el('p', 'empty', 'Loading...'));
+      body.appendChild(el('p', 'empty wait', 'Loading...'));
       var mine = left(l, k), ids = Array.from(new Set(mine.map(function(r){ return r.m.paper_id; }))).filter(function(i){ return !(i in papers); });
-      Promise.all(ids.map(function(i){ return DB.paper(i).then(function(d){ papers[i] = d; }).catch(function(){ papers[i] = null; }); })).then(function(){
+      (ids.length ? DB.papers(ids) : Promise.resolve({})).then(function(got){
+        ids.forEach(function(i){ papers[i] = got[i] || null; });
         mine.forEach(function(r){
           if(r.it) return; var d = papers[r.m.paper_id], rd = kindOf(r.m.paper_id) === 'reading', t = d && (rd ? d : (d.tests || [])[0]), p = t && t[k];
           r.it = p && p.items && p.items.find(function(x){ return x.q === r.m.q; }); r.p = p; r.rd = rd; if(!r.it) r.lost = true;
           else r.group = rd ? r.m.paper_id : mPoint(k, r.it);
         });
         if(lv === l && part === k){ counts(); list(); }
-      });
+      }).catch(function(e){ console.error(e); if(lv === l && part === k){ body.textContent = ''; body.appendChild(el('p', 'msg err', 'These mistakes could not be loaded. Check your connection and refresh.')); } });
     }
     function groups(){
       var g = {}, rs = left(lv, part), rd = RPARTS.indexOf(part) >= 0; rs.forEach(function(r){ (g[r.group] = g[r.group] || []).push(r); });
@@ -2006,12 +2018,77 @@ function readingPage(user){
   }
 }
 /* The header on signed-in pages: Sign out, the count on My Mistakes, and Review for reviewers. */
+function navParts(){ return {so: document.querySelector('[data-signout]'), mc: document.querySelector('[data-mcount]'), rv: document.querySelector('[data-reviewer]')}; }
+function navKeep(k, v){ var n = LS.get('jpx-nav', {}); n[k] = v; LS.set('jpx-nav', n); }
+function navEarly(){ var n = LS.get('jpx-nav', null), p = navParts(); if(!n) return; if(p.so) p.so.hidden = false; if(p.mc && n.count) p.mc.textContent = String(n.count); if(p.rv && n.review) p.rv.hidden = false; }
 function appNav(user){
-  var so = document.querySelector('[data-signout]'), mc = document.querySelector('[data-mcount]'), rv = document.querySelector('[data-reviewer]');
-  if(!user) return;
-  if(so){ so.hidden = false; so.addEventListener('click', function(){ DB.signOut().then(function(){ location.href = '/'; }); }); }
-  if(mc) DB.allMistakes().then(function(all){ var n = all.filter(function(m){ return !m.resolved; }).length; mc.textContent = n ? String(n) : ''; }).catch(function(){});
-  if(rv && LIVE) DB.reviewer().then(function(yes){ if(yes) rv.hidden = false; }).catch(function(){});
+  var p = navParts(), so = p.so, mc = p.mc, rv = p.rv;
+  if(!user){ try{ localStorage.removeItem('jpx-nav'); }catch(e){} if(so) so.hidden = true; if(mc) mc.textContent = ''; if(rv) rv.hidden = true; return; }
+  navKeep('on', 1);
+  if(so){ so.hidden = false; so.addEventListener('click', function(){ try{ localStorage.removeItem('jpx-nav'); }catch(e){} DB.signOut().then(function(){ location.href = '/'; }); }); }
+  if(mc) DB.allMistakes().then(function(all){ var n = all.filter(function(m){ return !m.resolved; }).length; mc.textContent = n ? String(n) : ''; navKeep('count', n); }).catch(function(){});
+  if(rv && LIVE) DB.reviewer().then(function(yes){ rv.hidden = !yes; navKeep('review', yes ? 1 : 0); }).catch(function(){});
+}
+
+/* ---------- moving between My papers, My Mistakes and Review ----------
+   These three share a header and all their code, so a click swaps only the middle of the page. The old page stays on the screen
+   until the new one is ready, then one fades into the other. Anything unusual falls back to an ordinary link. */
+var ROUTES = {'/app/': 'app-home', '/app/mistakes.html': 'app-mistakes', '/app/review.html': 'app-review'};
+var READY = {'app-home': '#lvpanel>*, #noaccess:not([hidden])', 'app-mistakes': '.mkrow, .mk .empty:not(.wait), .mk .msg', 'app-review': '#rvlist section, #rvlist .empty:not(.wait)'};
+function draw(user){
+  if(PAGE === 'app-home'){ if(user) home(user); else showSignIn(); } else if(PAGE === 'app-mistakes') mistakesPage(user); else reviewPage(user);
+  settle();
+}
+/* The footer waits until the page above it is there, so nothing jumps. */
+function settle(){ var n = 0, p = PAGE; (function look(){ if(p !== PAGE) return; if(document.querySelector(READY[p]) || ($('signin') && !$('signin').hidden) || n++ > 200) document.body.classList.add('drawn'); else setTimeout(look, 16); })(); }
+function router(user){
+  var pages = {}, at = location.pathname, going = 0, ys = {}, main = document.querySelector('main'), code = (document.querySelector('script[src*="/assets/app.js"]') || {}).src || '';
+  function key(){ return location.pathname + location.search + location.hash; }
+  function get(path){
+    return pages[path] = pages[path] || fetch(path).then(function(r){ if(!r.ok) throw 0; return r.text(); }).then(function(t){
+      var d = new DOMParser().parseFromString(t, 'text/html'), s = d.querySelector('script[src*="/assets/app.js"]');
+      if(!s || new URL(s.getAttribute('src'), location.origin).href !== code) throw new Error('newer version'); /* the site was updated: load it properly */
+      return {title: d.title, html: d.querySelector('main').innerHTML};
+    }).catch(function(e){ delete pages[path]; throw e; });
+  }
+  function mark(path){ Array.prototype.forEach.call(document.querySelectorAll('.app-nav a'), function(a){ if(a.pathname === path) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }); }
+  function put(t, path, y){
+    at = path; PAGE = ROUTES[path]; document.title = t.title; main.innerHTML = t.html; document.body.setAttribute('data-page', PAGE); document.body.classList.remove('drawn'); if(PAGE === 'app-review') document.body.removeAttribute('data-lv');
+    showDemo(); draw(user); window.scrollTo(0, y || 0);
+  }
+  function ready(most){ return new Promise(function(ok){ var t0 = Date.now(); (function look(){ if(document.querySelector(READY[PAGE]) || Date.now() - t0 > most) ok(); else setTimeout(look, 10); })(); }); }
+  function go(url, y, push){
+    var me = ++going, path = url.pathname; mark(path); /* the menu answers at once */
+    get(path).then(function(t){
+      if(me !== going) return; if(push){ ys[key()] = window.scrollY; history.pushState({jpx: 1}, '', url.href); }
+      function swap(){ put(t, path, y); return ready(700).then(function(){ if(y) window.scrollTo(0, y); }); }
+      if(document.startViewTransition && !document.hidden) { var vt = document.startViewTransition(swap); [vt.ready, vt.finished, vt.updateCallbackDone].forEach(function(x){ x.catch(function(){}); }); } else swap();
+    }).catch(function(){ location.href = url.href; if(!push) location.reload(); });
+  }
+  document.addEventListener('click', function(e){
+    if(e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var a = e.target.closest && e.target.closest('a[href]'); if(!a || a.target || a.origin !== location.origin || !ROUTES[a.pathname]) return;
+    if(a.pathname === at && a.hash) return; /* a link inside this page */
+    e.preventDefault(); if(a.pathname === at && a.search === location.search){ window.scrollTo(0, 0); return; }
+    go(new URL(a.href), 0, true);
+  });
+  window.addEventListener('popstate', function(){ if(location.pathname !== at){ if(ROUTES[location.pathname]) go(new URL(location.href), ys[key()] || 0, false); else location.reload(); } });
+  /* have the other pages waiting, and a paper on its way as soon as a finger or the pointer is on its link */
+  (window.requestIdleCallback || function(f){ setTimeout(f, 400); })(function(){ Object.keys(ROUTES).forEach(function(p){ if(p !== at && (p !== '/app/review.html' || LS.get('jpx-nav', {}).review)) get(p).catch(function(){}); }); if(PAGE !== 'app-mistakes') warmMistakes(); });
+  /* the papers behind the part My Mistakes will open on, in one quiet request */
+  function warmMistakes(){
+    if(!LS.get('jpx-nav', {}).count) return;
+    DB.allMistakes().then(function(all){
+      var open = all.filter(function(m){ return !m.resolved; }), lv = '', kept = ''; if(!open.length) return; try{ lv = localStorage.getItem('jpx-level') || ''; }catch(e){}
+      function most(rows, f){ var c = {}; rows.forEach(function(m){ var k = f(m); c[k] = (c[k] || 0) + 1; }); return Object.keys(c).sort(function(a, b){ return c[b] - c[a]; })[0]; }
+      function lvOf(m){ return packOf(m.paper_id); } if(!open.some(function(m){ return lvOf(m) === lv; })) lv = most(open, lvOf);
+      var mine = open.filter(function(m){ return lvOf(m) === lv; }); try{ kept = localStorage.getItem('jpx-mistakes-' + lv) || ''; }catch(e){}
+      if(!mine.some(function(m){ return m.part === kept; })) kept = most(mine, function(m){ return m.part; });
+      return DB.papers(Array.from(new Set(mine.filter(function(m){ return m.part === kept; }).map(function(m){ return m.paper_id; }))));
+    }).catch(function(){});
+  }
+  function warm(e){ var a = e.target.closest && e.target.closest('a[href*="?id="]'); if(!a || a.dataset.warm || a.origin !== location.origin || /review=1/.test(a.search)) return; a.dataset.warm = '1'; var i = new URLSearchParams(a.search).get('id'); if(!i) return; DB.paper(i).catch(function(){}); if(kindOf(i) === 'uoe' && numOf(i) <= 10) DB.paper(readingOf(i)).catch(function(){}); }
+  document.addEventListener('pointerover', warm, {passive: true}); document.addEventListener('touchstart', warm, {passive: true});
 }
 
 /* ---------- boot ---------- */
@@ -2030,15 +2107,13 @@ function boot(){
     bx.appendChild(rb); if(mn){ mn.textContent = ''; mn.appendChild(bx); }
     return;
   }
-  showDemo();
+  navEarly(); showDemo();
   if(LIVE){ sb.auth.onAuthStateChange(function(ev){ if(ev === 'SIGNED_IN' && PAGE === 'app-home' && $('signin') && !$('signin').hidden) location.reload(); }); }
   DB.user().then(function(user){
     var acc = document.querySelector('[data-account]'); if(acc && user){ acc.textContent = 'My papers'; acc.href = '/app/'; }
     appNav(user);
-    if(PAGE === 'app-home'){ if(user) home(user); else showSignIn(); }
+    if(READY[PAGE]){ draw(user); if(user && ROUTES[location.pathname]) router(user); }
     else if(PAGE === 'app-paper') reader(user);
-    else if(PAGE === 'app-mistakes') mistakesPage(user);
-    else if(PAGE === 'app-review') reviewPage(user);
     else if(PAGE === 'app-writing') writingPage(user);
     else if(PAGE === 'app-speaking') speakingPage(user);
     else if(PAGE === 'app-reading') readingPage(user);

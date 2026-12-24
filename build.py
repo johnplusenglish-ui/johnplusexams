@@ -76,7 +76,7 @@ FOOT = """</main>
   </nav>
   <p class="disclaimer">johnplusexams is an independent practice resource and is not affiliated with or endorsed by Cambridge University Press &amp; Assessment. B2 First, C1 Advanced and C2 Proficiency are names of Cambridge English Qualifications, used here only to say which exam the material prepares for.</p>
 </div></footer>
-<script type="speculationrules">{{"prefetch":[{{"where":{{"href_matches":"/*"}},"eagerness":"moderate"}}]}}</script>
+<script type="speculationrules">{{"prefetch":[{{"where":{{"href_matches":"/*"}},"eagerness":"moderate"}}],"prerender":[{{"where":{{"and":[{{"href_matches":"/app/*.html?id=*"}},{{"not":{{"href_matches":"/app/*review=1*"}}}}]}},"eagerness":"moderate"}}]}}</script>
 {scripts}</body>
 </html>
 """
@@ -84,6 +84,10 @@ FOOT = """</main>
 
 # Signed-in pages open the connection to the database while the page is still loading.
 CONNECT = '<link rel="preconnect" href="%s" crossorigin>\n<link rel="preconnect" href="https://cdn.jsdelivr.net">\n' % re.search(r'supabaseUrl: "([^"]+)"', open(os.path.join(ROOT, "assets/config.js"), encoding="utf-8").read()).group(1)
+
+
+# Runs before anything is drawn on a page that opens a paper, so the exam's top bar is there at once (see html.pre in exam.css).
+PRE = """<script>if(!/review=1/.test(location.search)){var h=document.documentElement;h.className='pre';h.setAttribute('data-lv',(/(?:id=|\\/free\\/)(\\w\\d)/.exec(location.href)||[])[1]||'')}</script>"""
 
 
 def build():
@@ -110,7 +114,7 @@ def build():
         else:
             navhtml = NAV_PUBLIC.format(free=cur if nav == "free" else "", c1=cur if nav == "c1" else "", pricing=cur if nav == "pricing" else "")
         html = HEAD.format(nav=navhtml, title=meta["title"], description=meta["description"].replace('"', "&quot;"), url=url, site=SITE,
-                           fonts=FONTS, warm=CONNECT if app else "", extra_head=meta.get("head", ""), body_attr=' data-page="%s"' % meta.get("page", nav or "page"))
+                           fonts=FONTS, warm=CONNECT if app else "", extra_head=meta.get("head", "") + (PRE if pg in ("app-writing", "app-speaking") else ""), body_attr=' data-page="%s"' % meta.get("page", nav or "page"))
         html += body.strip() + "\n" + FOOT.format(scripts=scripts)
         for bad in ("—", "–"):
             assert bad not in html, "dash in %s" % f
@@ -158,7 +162,7 @@ def build_reader():
     page = page.replace("</style>", ".jpx-bar{display:flex;justify-content:space-between;gap:12px;margin:0 0 14px;font-size:.95rem}.jpx-bar a{color:var(--ink);text-decoration:none;font-weight:600}.jpx-bar a:hover{color:var(--sky)}"
                         ".jpx-gate{background:#fff;border-radius:6px;padding:28px;text-align:center;color:var(--soft)}.jpx-gate:empty{display:none}.jpx-gate a{color:var(--sky)}\n</style>", 1)
     page = page.replace('<meta name="viewport"', '<link rel="icon" href="/favicon.svg" type="image/svg+xml">\n<meta name="robots" content="noindex">\n<meta name="viewport"', 1)
-    page = page.replace("</head>", CONNECT + '<link rel="preload" href="/assets/paper-engine.js?v=%s" as="script">\n' % ver + '<style>%s</style>\n<link rel="stylesheet" href="/assets/exam.css">\n<script src="/assets/exam.js"></script>\n</head>' % FONTS, 1)
+    page = page.replace("</head>", CONNECT + '<link rel="preload" href="/assets/paper-engine.js?v=%s" as="script">\n' % ver + '<style>%s</style>\n<link rel="stylesheet" href="/assets/exam.css">\n%s\n<script src="/assets/exam.js"></script>\n</head>' % (FONTS, PRE), 1)
     for bad in ("—", "–"):
         assert bad not in page + engine
     open(os.path.join(ROOT, "app/paper.html"), "w", encoding="utf-8").write(page)
