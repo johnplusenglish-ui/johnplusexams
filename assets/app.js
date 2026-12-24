@@ -959,165 +959,202 @@ function topicOf(pk, it){
   t = t.trim() || 'other';
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
+/* My Mistakes, set out like the review section of a coursebook: choose a part, read one line for each mistake, grouped by language
+   point (or by text, for Reading), and open a line to try it again. Or practise ten at a time, one on the screen. */
 function mistakesPage(user){
-  var list = $('mlist');
-  if(!user){ list.innerHTML = ''; var p = el('p', 'empty'); p.appendChild(document.createTextNode('Sign in to see your mistakes. ')); var a = el('a', null, 'Sign in'); a.href = '/app/'; p.appendChild(a); list.appendChild(p); return; }
+  var root = $('mk'); root.textContent = '';
+  function msg(t){ root.textContent = ''; var p = el('p', 'empty', t); root.appendChild(p); return p; }
+  if(!user){ var sp = msg('Sign in to see your mistakes. '), sa = el('a', null, 'Sign in'); sa.href = '/app/'; sp.appendChild(sa); return; }
   DB.allMistakes().then(function(all){
-    var ms = all.filter(function(m){ return !m.resolved; }), fixed = all.length - ms.length;
-    if(!all.length){ list.innerHTML = ''; list.appendChild(el('p', 'empty', 'No mistakes to fix. Check a part of any paper and anything you get wrong will appear here.')); return; }
-    var ids = Array.from(new Set(ms.map(function(m){ return m.paper_id; })));
-    return Promise.all(ids.map(function(i){ return DB.paper(i).then(function(d){ return [i, d]; }).catch(function(){ return [i, null]; }); })).then(function(pairs){
-      var papers = {}; pairs.forEach(function(p){ papers[p[0]] = p[1]; });
-      /* keep only mistakes whose paper and question can still be opened */
-      var rows = [];
-      ms.forEach(function(m){
-        var paper = papers[m.paper_id]; if(!paper) return;
-        var rd = kindOf(m.paper_id) === 'reading', t = rd ? paper : (paper.tests || [])[0], p = t && t[m.part], it = p && p.items && p.items.find(function(x){ return x.q === m.q; }); if(!it) return;
-        rows.push({m: m, t: t, p: p, it: it, rd: rd, level: packOf(m.paper_id), topic: rd ? (RTYPE[p.type] || 'Reading') : topicOf(m.part, it), done: false});
+    if(!all.length){ msg('No mistakes to fix. Check a part of any paper and anything you get wrong will appear here.'); return; }
+    var rows = all.filter(function(m){ return !m.resolved; }).map(function(m){ return {m: m, level: packOf(m.paper_id), part: m.part, done: false}; }), fixed = {}, papers = {}, showing = false;
+    all.forEach(function(m){ if(m.resolved){ var l = packOf(m.paper_id); fixed[l] = (fixed[l] || 0) + 1; } });
+    var levels = Object.keys(PACKS).filter(function(l){ return all.some(function(m){ return packOf(m.paper_id) === l; }); }), saved = ''; try{ saved = localStorage.getItem('jpx-level') || ''; }catch(e){}
+    var want = (qs('level') || saved).toLowerCase(), lv = levels.indexOf(want) >= 0 ? want : '', part = '';
+    if(!lv) lv = levels.slice().sort(function(a, b){ return left(b).length - left(a).length; })[0];
+    function left(l, k){ return rows.filter(function(r){ return !r.done && !r.lost && r.level === l && (!k || r.part === k); }); }
+    function partsOf(l){ return PKS.concat(l === 'c1' ? RPARTS : RPARTS.slice(0, 3)); }
+
+    /* ---- the frame: levels, how many, and the parts ---- */
+    var band = el('div', 'lvband mkband'), tabs = el('div', 'lvtabs'), top = el('div', 'mktop'), count = el('p', 'mkcount'), track = el('div', 'track'), bar = el('b'), pick = el('div', 'mkparts'), body = el('div', 'mkbody');
+    tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', 'Level'); pick.setAttribute('role', 'group'); pick.setAttribute('aria-label', 'Choose a part'); body.setAttribute('aria-live', 'polite');
+    var h1 = el('h1', null, 'My Mistakes'); track.appendChild(bar); track.setAttribute('role', 'img'); band.appendChild(tabs); top.appendChild(h1); top.appendChild(count); top.appendChild(track);
+    root.appendChild(band); root.appendChild(top); root.appendChild(pick); root.appendChild(body);
+    function openLevel(l){
+      lv = l; document.body.setAttribute('data-lv', l); part = ''; tabs.textContent = '';
+      levels.forEach(function(x){
+        var b = el('button', 'lvtab'), nm = PACKS[x].name.split(' \u00b7 ')[0].split(' '); b.type = 'button'; b.setAttribute('aria-selected', x === l ? 'true' : 'false'); b.setAttribute('aria-pressed', x === l ? 'true' : 'false'); b.removeAttribute('aria-selected');
+        b.dataset.on = x === l ? '1' : ''; b.appendChild(document.createTextNode(nm[0])); b.appendChild(el('span', 'hide-xs', ' ' + nm[1])); b.addEventListener('click', function(){ openLevel(x); }); tabs.appendChild(b);
       });
-      var want = (qs('level') || '').toLowerCase();
-      var F = {level: rows.some(function(r){ return r.level === want; }) ? want : 'all', part: 'all', topic: 'all'};
-      var sum = $('msum'), weak = $('mweak'), filt = $('mfilter');
-      function left(){ return rows.filter(function(r){ return !r.done; }); }
-      function match(r, skip){
-        return !r.done && (skip === 'level' || F.level === 'all' || r.level === F.level) && (skip === 'part' || F.part === 'all' || r.m.part === F.part)
-          && (skip === 'topic' || F.topic === 'all' || r.m.part + '|' + r.topic === F.topic);
-      }
-      function chip(label, n, on, fn){
-        var b = el('button', 'btn small' + (on ? ' main' : ''), label + ' (' + n + ')'); b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false');
-        b.addEventListener('click', fn); return b;
-      }
-      function summary(){
-        var todo = left().length, got = fixed + rows.length - todo, total = todo + got;
-        sum.textContent = ''; sum.hidden = false;
-        var line = el('p', 'msum-line'); line.appendChild(el('b', null, String(todo))); line.appendChild(document.createTextNode(todo === 1 ? ' mistake to fix' : ' mistakes to fix'));
-        line.appendChild(el('span', 'muted', '  ·  ' + got + ' fixed so far'));
-        sum.appendChild(line);
-        var tr = el('div', 'track'); tr.setAttribute('role', 'img'); tr.setAttribute('aria-label', got + ' of ' + total + ' mistakes fixed');
-        var f = el('b'); f.style.width = (total ? 100 * got / total : 0) + '%'; tr.appendChild(f); sum.appendChild(tr);
-      }
-      function weakSpots(){
-        weak.textContent = '';
-        var c = {}; left().forEach(function(r){ if(r.m.part === 'part4' || (F.level !== 'all' && r.level !== F.level)) return; var k = r.m.part + '|' + r.topic; c[k] = (c[k] || 0) + 1; });
-        var top = Object.keys(c).filter(function(k){ return c[k] > 1 || k === F.topic; }).sort(function(x, y){ return c[y] - c[x]; }).slice(0, 6);
-        weak.hidden = !top.length; if(!top.length){ F.topic = 'all'; return; }
-        weak.appendChild(el('h2', null, 'Your weak spots'));
-        weak.appendChild(el('p', 'muted small', 'The kinds of question you miss most often. Pick one to practise just those.'));
-        var row = el('div', 'cta');
-        top.forEach(function(k){
-          var bits = k.split('|');
-          row.appendChild(chip(bits[1] + ' · ' + partLabel(bits[0]), c[k], F.topic === k, function(){ F.topic = F.topic === k ? 'all' : k; draw(); }));
+      var keep = ''; try{ keep = localStorage.getItem('jpx-mistakes-' + l) || ''; }catch(e){}
+      var ks = partsOf(l), most = ks.slice().sort(function(a, b){ return left(l, b).length - left(l, a).length; })[0];
+      openPart(keep && left(l, keep).length ? keep : most);
+    }
+    function counts(){
+      var n = left(lv).length, f = (fixed[lv] || 0) + rows.filter(function(r){ return r.done && r.level === lv; }).length;
+      count.textContent = ''; count.appendChild(el('b', null, String(n))); count.appendChild(document.createTextNode(' to fix')); if(f){ count.appendChild(document.createTextNode(' ')); count.appendChild(el('span', null, f + ' fixed')); };
+      bar.style.width = 100 * f / Math.max(1, n + f) + '%'; track.setAttribute('aria-label', f + ' of ' + (n + f) + ' mistakes fixed'); track.hidden = !f;
+      pick.textContent = '';
+      partsOf(lv).forEach(function(k){
+        var c = left(lv, k).length, b = el('button', 'mkpart'); b.type = 'button'; b.disabled = !c && k !== part; b.appendChild(el('span', 'mkp', 'Part ' + k.slice(4))); b.appendChild(el('span', 'mkn', String(c)));
+        b.setAttribute('aria-pressed', k === part ? 'true' : 'false'); b.setAttribute('aria-label', 'Part ' + k.slice(4) + ', ' + partName(lv, k) + ', ' + c + ' to fix'); b.addEventListener('click', function(){ openPart(k); }); pick.appendChild(b);
+      });
+      var mc = document.querySelector('[data-mcount]'), t = rows.filter(function(r){ return !r.done && !r.lost; }).length; if(mc) mc.textContent = t ? String(t) : '';
+    }
+
+    /* ---- one part: only its own papers are fetched ---- */
+    function openPart(k){
+      var l = lv; part = k; try{ localStorage.setItem('jpx-mistakes-' + l, k); }catch(e){}
+      counts(); body.textContent = ''; if(!left(l, k).length){ body.appendChild(el('p', 'empty', 'All fixed. Nothing left to review here.')); return; }
+      body.appendChild(el('p', 'empty', 'Loading...'));
+      var mine = left(l, k), ids = Array.from(new Set(mine.map(function(r){ return r.m.paper_id; }))).filter(function(i){ return !(i in papers); });
+      Promise.all(ids.map(function(i){ return DB.paper(i).then(function(d){ papers[i] = d; }).catch(function(){ papers[i] = null; }); })).then(function(){
+        mine.forEach(function(r){
+          if(r.it) return; var d = papers[r.m.paper_id], rd = kindOf(r.m.paper_id) === 'reading', t = d && (rd ? d : (d.tests || [])[0]), p = t && t[k];
+          r.it = p && p.items && p.items.find(function(x){ return x.q === r.m.q; }); r.p = p; r.rd = rd; if(!r.it) r.lost = true;
+          else r.group = rd ? r.m.paper_id : mPoint(k, r.it);
         });
-        weak.appendChild(row);
+        if(lv === l && part === k){ counts(); list(); }
+      });
+    }
+    function groups(){
+      var g = {}, rs = left(lv, part), rd = RPARTS.indexOf(part) >= 0; rs.forEach(function(r){ (g[r.group] = g[r.group] || []).push(r); });
+      var ks = Object.keys(g).sort(function(a, b){ return rd ? numOf(a) - numOf(b) : g[b].length - g[a].length || (a < b ? -1 : 1); });
+      if(!rd && ks.length > 6){ /* one-offs go together at the end, so the list stays short */
+        var small = ks.filter(function(x, i){ return i > 1 && g[x].length < 3; });
+        if(small.length > 1){ var o = []; small.forEach(function(x){ o = o.concat(g[x]); }); ks = ks.filter(function(x){ return small.indexOf(x) < 0; }); g['Other points'] = o; ks.push('Other points'); }
       }
-      function filters(){
-        filt.textContent = '';
-        var levels = Array.from(new Set(left().map(function(r){ return r.level; }))).sort();
-        if(levels.length > 1){
-          var g = el('div', 'cta'); g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'Level');
-          g.appendChild(chip('All levels', left().filter(function(r){ return match(r, 'level'); }).length, F.level === 'all', function(){ F.level = 'all'; F.topic = 'all'; draw(); }));
-          levels.forEach(function(L){ g.appendChild(chip(L.toUpperCase(), left().filter(function(r){ return r.level === L && match(r, 'level'); }).length, F.level === L, function(){ F.level = L; F.topic = 'all'; draw(); })); });
-          filt.appendChild(g);
-        }
-        var g2 = el('div', 'cta'); g2.setAttribute('role', 'group'); g2.setAttribute('aria-label', 'Part');
-        g2.appendChild(chip('All parts', left().filter(function(r){ return match(r, 'part'); }).length, F.part === 'all', function(){ F.part = 'all'; draw(); }));
-        var mixed = left().some(function(r){ return r.rd; });
-        PKS.concat(RPARTS).forEach(function(pk){
-          var n = left().filter(function(r){ return r.m.part === pk && match(r, 'part'); }).length; if(!n && F.part !== pk) return;
-          g2.appendChild(chip(mixed ? partLabel(pk) : 'Part ' + pk.slice(4), n, F.part === pk, function(){ F.part = pk; draw(); }));
-        });
-        filt.appendChild(g2);
+      return ks.map(function(x){ var r = g[x][0]; return {name: rd ? r.p.title : x, ref: rd ? mPaper(x) : '', rows: g[x], id: rd ? x : ''}; });
+    }
+    function list(){
+      body.textContent = ''; var gs = groups(), n = left(lv, part).length, rd = gs[0].rows[0].rd;
+      if(!n){ body.appendChild(el('p', 'empty', 'All fixed. Nothing left to review here.')); return; }
+      var head = el('div', 'mkhead'), acts = el('div', 'mkacts'), sh = el('button', 'btn', showing ? 'Hide answers' : 'Show answers'); sh.type = 'button';
+      head.appendChild(el('h2', null, 'Part ' + part.slice(4) + ': ' + partName(lv, part).toLowerCase()));
+      sh.setAttribute('aria-pressed', showing ? 'true' : 'false'); sh.addEventListener('click', function(){ showing = !showing; sh.textContent = showing ? 'Hide answers' : 'Show answers'; sh.setAttribute('aria-pressed', showing ? 'true' : 'false'); body.classList.toggle('show', showing); }); body.classList.toggle('show', showing);
+      acts.appendChild(sh);
+      if(!rd){ var go = el('button', 'btn main', n === 1 ? 'Practise it' : n <= 10 ? 'Practise all ' + n : 'Practise 10'); go.type = 'button'; go.addEventListener('click', function(){ practise(left(lv, part).slice().sort(function(a, b){ return a.m.updated_at < b.m.updated_at ? -1 : 1; })); }); acts.appendChild(go); }
+      head.appendChild(acts); body.appendChild(head);
+      var one = gs.length === 1, cols = el('div', 'mkcols'); cols.setAttribute('aria-hidden', 'true'); cols.appendChild(el('span', null, rd ? 'Question' : 'Sentence')); cols.appendChild(el('span', null, rd || part === 'part1' ? 'You chose' : 'You wrote')); cols.appendChild(el('span', 'mkca', 'Answer')); body.appendChild(cols);
+      gs.forEach(function(g, i){
+        var d = el(one && !rd ? 'div' : 'details', 'mkgroup'), hd = null; if(!(one && !rd)){
+          d.open = i === 0; hd = el('summary'); var nm = el('span', 'mkname', g.name); if(g.ref) nm.appendChild(el('small', null, g.ref)); hd.appendChild(nm); hd.appendChild(el('span', 'mkn', String(g.rows.length))); d.appendChild(hd); }
+        var ul = el('ul', 'mkrows'), at = 0, more = el('button', 'mkmore'); more.type = 'button';
+        function add(){ g.rows.slice(at, at + 10).forEach(function(r){ ul.appendChild(line(r)); }); at = Math.min(g.rows.length, at + 10); more.hidden = at >= g.rows.length; more.textContent = 'Show ' + Math.min(10, g.rows.length - at) + ' more'; }
+        more.addEventListener('click', function(){ var k = ul.children.length; add(); var nx = ul.children[k]; if(nx) nx.querySelector('button').focus({preventScroll: true}); });
+        function fill(){ if(!at) add(); } if(!hd || d.open) fill(); d.addEventListener('toggle', fill); d.appendChild(ul);
+        var ft = el('div', 'mkfoot'); ft.appendChild(more);
+        if(rd){ var a = el('a', 'mklink', 'Open the text and try again'); a.href = readingHref(g.id) + '&part=' + part; ft.appendChild(a); }
+        else if(!one && g.rows.length > 1){ var pr = el('button', 'mklink', 'Practise these' + (g.rows.length > 10 ? ', 10 at a time' : '')); pr.type = 'button'; pr.addEventListener('click', function(){ practise(g.rows.filter(function(r){ return !r.done; })); }); ft.appendChild(pr); }
+        d.appendChild(ft); body.appendChild(d);
+      });
+    }
+    /* One mistake on one line: the words round the gap, what the student put, and the answer when it's asked for. */
+    function line(r){
+      var li = el('li', 'mkrow'), b = el('button', 'mkline'), t = el('span', 'mktext'), box = null; b.type = 'button'; b.setAttribute('aria-expanded', 'false');
+      mShort(t, r); b.appendChild(t);
+      var g = el('span', 'mkgiven', mGiven(r) || 'nothing'); g.insertBefore(el('span', 'mkl', (r.rd || r.part === 'part1' ? 'You chose' : 'You wrote') + ' '), g.firstChild); b.appendChild(g);
+      var a = el('span', 'mkans', mAnswer(r)); a.insertBefore(el('span', 'mkl', 'Answer '), a.firstChild); b.appendChild(a);
+      b.appendChild(el('span', 'mkclose', 'Close')); if(r.rd) li.classList.add('rd'); li.appendChild(b); if(r.done) li.classList.add('fixed');
+      b.addEventListener('click', function(){
+        if(box){ box.hidden = !box.hidden; } else { box = mTry(r, function(ok){ if(ok){ r.done = true; li.classList.add('fixed'); counts(); } }); li.appendChild(box); }
+        li.classList.toggle('open', !box.hidden); b.setAttribute('aria-expanded', box.hidden ? 'false' : 'true'); if(!box.hidden){ var i = box.querySelector('input'); if(i && !i.readOnly) i.focus({preventScroll: true}); }
+      });
+      return li;
+    }
+
+    /* ---- practice: ten at a time, one on the screen ---- */
+    function practise(rs){
+      var set = rs.slice(0, 10), i = 0, right = 0, y = window.scrollY; root.classList.add('practising'); body.textContent = '';
+      var wrap = el('section', 'mkprac'), head = el('div', 'mkphead'), stop = el('button', 'btn small', 'Stop'), pos = el('p', 'mkpos'), dots = el('div', 'mkdots'), stage = el('div'), foot = el('div', 'mkpfoot'), next = el('button', 'btn main'); wrap.setAttribute('aria-label', 'Practice');
+      stop.type = next.type = 'button'; dots.setAttribute('aria-hidden', 'true'); set.forEach(function(){ dots.appendChild(el('i')); });
+      head.appendChild(pos); head.appendChild(stop); wrap.appendChild(head); wrap.appendChild(dots); wrap.appendChild(stage); foot.appendChild(next); wrap.appendChild(foot); body.appendChild(wrap);
+      stop.addEventListener('click', function(){ leave(); });
+      function leave(){ root.classList.remove('practising'); counts(); if(left(lv, part).length) list(); else { body.textContent = ''; body.appendChild(el('p', 'empty', 'All fixed. Nothing left to review here.')); } window.scrollTo(0, 0); }
+      function show(){
+        var r = set[i], said = false; stage.textContent = ''; pos.textContent = 'Question ' + (i + 1) + ' of ' + set.length; next.textContent = 'Skip'; next.className = 'btn'; dots.children[i].className = 'now';
+        stage.appendChild(mTry(r, function(ok){
+          if(said) return; said = true; if(ok){ r.done = true; right++; } dots.children[i].className = ok ? 'ok' : 'bad'; counts();
+          next.textContent = i + 1 < set.length ? 'Next' : 'See how you did'; next.className = 'btn main'; next.focus({preventScroll: true});
+        }, true));
+        var inp = stage.querySelector('input'); if(inp) inp.focus({preventScroll: true}); window.scrollTo(0, 0);
       }
-      function draw(){
-        $('mreview').hidden = false; summary(); weakSpots(); filters();
-        list.innerHTML = ''; var shown = 0;
-        rows.forEach(function(r){
-          if(!match(r)) return;
-          list.appendChild(r.rd ? rcard(r.m, r.t, r.p, r.it) : card(r.m, r.t, r.p, r.it, function(){ r.done = true; summary(); })); shown++;
-        });
-        if(!shown) list.appendChild(el('p', 'empty', left().length ? 'Nothing here. Try another filter.' : 'All fixed. Nothing left to review.'));
+      next.addEventListener('click', function(){ if(dots.children[i].className === 'now') dots.children[i].className = 'skip'; i++; if(i < set.length) show(); else end(); });
+      function end(){
+        pos.textContent = 'Finished'; stage.textContent = ''; stop.hidden = true; foot.textContent = '';
+        stage.appendChild(el('p', 'mkres', right + ' of ' + set.length + ' fixed')); stage.appendChild(el('p', 'muted', right === set.length ? 'All of them are off your list.' : 'The ones you missed stay on your list.'));
+        var rest = rs.filter(function(r){ return !r.done; }).filter(function(r){ return set.indexOf(r) < 0; }), back = el('button', 'btn' + (rest.length ? '' : ' main'), 'Back to the list'); back.type = 'button'; back.addEventListener('click', leave);
+        if(rest.length){ var again = el('button', 'btn main', rest.length === 1 ? 'Next one' : 'Next ' + Math.min(10, rest.length)); again.type = 'button'; again.addEventListener('click', function(){ practise(rest); }); foot.appendChild(again); again.focus({preventScroll: true}); }
+        foot.appendChild(back);
       }
-      draw();
-    });
-  }).catch(function(e){ list.innerHTML = ''; list.appendChild(el('p', 'msg err', 'Your mistakes could not be loaded. Check your connection and refresh.')); console.error(e); });
+      show();
+    }
+    openLevel(lv);
+  }).catch(function(e){ root.textContent = ''; root.appendChild(el('p', 'msg err', 'Your mistakes could not be loaded. Check your connection and refresh.')); console.error(e); });
 }
-function partLabel(pk){ return 'Part ' + pk.slice(4); }
-/* A reading mistake needs the whole text, so the card shows the question and sends you back to that part of the paper.
-   Getting it right there takes it off the list. */
-function rcard(m, D, p, it){
-  var pack = packOf(m.paper_id), n = m.part.slice(4), box = el('div', 'mist');
-  box.appendChild(el('div', 'meta', pack.toUpperCase() + ' ' + (D.name || 'Paper').replace('Reading paper', 'Paper') + ' · Part ' + n + ' · question ' + it.q + (p.title ? ' · ' + p.title : '')));
-  var ctx = el('div', 'ctx rctx'), given = m.given || '';
-  if(p.type === 'mc'){ ctx.appendChild(document.createTextNode(it.stem)); given = given && it.options[given] ? given + ', ' + it.options[given] : given; }
-  else if(p.type === 'gapped') ctx.appendChild(document.createTextNode('Gap ' + it.q + ' in the text. Which ' + (pack === 'b2' ? 'sentence' : 'paragraph') + ' fits?'));
-  else ctx.appendChild(document.createTextNode(p.lead + ' ' + it.statement));
-  box.appendChild(ctx);
-  box.appendChild(el('p', 'was', 'You chose: ' + (given || '(blank)')));
-  var fb = el('p', 'was'); fb.hidden = true;
-  var row = el('div', 'row'), go = el('a', 'btn small main', 'Try Part ' + n + ' again'), show = el('button', 'btn small', 'Show answer'); show.type = 'button';
-  go.href = readingHref(m.paper_id) + '&part=' + m.part;
-  show.addEventListener('click', function(){
-    fb.hidden = false;
-    var ans = it.answer + (p.type === 'mc' ? ', ' + it.options[it.answer] : (p.type === 'gapped' ? '' : (function(){ var s = (p.sections || []).find(function(x){ return x.label === it.answer; }); return s && s.name ? ', ' + s.name : ''; })()));
-    fb.textContent = 'Answer: ' + ans + '. ' + (it.explain ? it.explain.replace(/\*\*/g, '') : '');
-  });
-  row.appendChild(go); row.appendChild(show); box.appendChild(row); box.appendChild(fb);
-  return box;
+/* The language point a mistake belongs to, in words a student knows. Near-twins share a name. */
+var MPOINT = {'Meaning precision': 'Words close in meaning', 'Particle': 'Phrasal verbs', 'Phrasal verb particle': 'Phrasal verbs', 'Phrasal verb': 'Phrasal verbs', 'Relative': 'Relative pronouns', 'Relative pronoun': 'Relative pronouns', 'Dependent preposition': 'Prepositions', 'Preposition': 'Prepositions',
+  'Fixed phrase word': 'Fixed phrases', 'Auxiliary / modal': 'Auxiliary verbs', 'Relative pronoun or adverb': 'Relative pronouns', 'Negation': 'Negatives', 'Negative': 'Negatives', 'Meaning': 'Words close in meaning', 'Collocation': 'Collocations', 'Fixed phrase': 'Fixed phrases', 'Linker': 'Linkers', 'Auxiliary': 'Auxiliary verbs', 'Pronoun': 'Pronouns', 'Quantifier': 'Quantifiers', 'Verb pattern': 'Verb patterns', 'Transformations': 'Key word transformations'};
+function mPoint(k, it){ var t = topicOf(k, it); return MPOINT[t] || t; }
+function mPaper(id){ var n = numOf(id); return (n <= 10 ? 'Test ' : 'Paper ') + n; }
+function mGiven(r){ return String(r.m.given || ''); }
+function mAnswer(r){ return r.rd ? r.it.answer : String(accepted(r.part, r.it)[0]).replace(/\s*\|\s*/g, ' '); }
+/* A few words each side of the gap; the whole sentence is there when the line is opened. */
+function mShort(box, r){
+  var it = r.it, k = r.part;
+  if(r.rd){ box.appendChild(el('b', 'mkq', String(it.q))); box.appendChild(document.createTextNode(r.p.type === 'mc' ? it.stem : r.p.type === 'gapped' ? 'Which ' + (r.level === 'b2' ? 'sentence' : 'paragraph') + ' fits gap ' + it.q + '?' : it.statement)); return; }
+  if(k === 'part4'){ box.appendChild(document.createTextNode(it.lead + ' ')); box.appendChild(el('span', 'keyword', it.key)); return; }
+  var s = sentenceFor(r.p.text, it.q, r.p.items, k).split('{{' + it.q + '}}'), a = s[0].trim().split(/\s+/).filter(Boolean), b = (s[1] || '').trim().split(/\s+/).filter(Boolean), glue = /^[,.;:?!]/.test(s[1] || '');
+  box.appendChild(document.createTextNode((a.length > 6 ? '... ' : '') + a.slice(-6).join(' ') + ' ')); box.appendChild(el('span', 'mkgap')); box.lastChild.appendChild(el('span', 'sr', 'gap'));
+  if(k === 'part3'){ box.appendChild(document.createTextNode(' ')); box.appendChild(el('span', 'keyword', it.stem)); }
+  box.appendChild(document.createTextNode((glue ? '' : ' ') + b.slice(0, 5).join(' ') + (b.length > 5 ? '\u00a0...' : '')));
 }
-function card(m, t, p, it, onFixed){
-  var pk = m.part, box = el('div', 'mist');
-  box.appendChild(el('div', 'meta', packOf(m.paper_id).toUpperCase() + ' ' + (t.name || 'Paper') + ' · ' + pk.replace('part', 'Part ') + ' · question ' + it.q + (p.title ? ' · ' + p.title : '')));
-  var ctx = el('div', 'ctx'), input = null, choice = null;
+/* The question itself, to try again. said(true) when it's right, said(false) when it's wrong or the answer was shown. */
+function mTry(r, said, once){
+  var it = r.it, p = r.p, pk = r.part, m = r.m, box = el('div', 'mist'), ctx = el('div', 'ctx'), input = null, choice = null, picked = null, fb = el('div', 'mkfb'); fb.hidden = true; fb.setAttribute('role', 'status');
+  function why(ok, shown){
+    fb.hidden = false; fb.textContent = ''; fb.className = 'mkfb ' + (ok ? 'ok' : 'bad'); var v = el('p'); v.appendChild(el('b', null, ok ? 'Correct.' : shown ? 'Answer:' : 'Not quite.')); if(!ok){ var ans = full(r.rd ? it.answer : ''); v.appendChild(document.createTextNode(shown ? ' ' : ' The answer is ')); v.appendChild(el('span', 'mkright', ans)); if(!/[.?!]$/.test(ans)) v.appendChild(document.createTextNode('.')); } fb.appendChild(v); if(it.explain) fb.appendChild(rich(el('p'), it.explain));
+  }
+  function full(L){
+    if(!r.rd) return mAnswer(r); if(!L) return ''; var s = (p.sections || []).find(function(x){ return x.label === L; }), t = (it.options || p.options || {})[L] || (s && s.name) || ''; return L + (t ? ': ' + t : '');
+  }
+  if(r.rd){
+    /* the line above already shows the question */
+    if(m.given) box.appendChild(el('p', 'was', 'You chose ' + full(m.given))); why(false, true); box.appendChild(fb); return box;
+  }
   if(pk === 'part4'){
-    ctx.appendChild(el('p', null, it.lead));
-    var k = el('p'); k.style.margin = '8px 0'; k.appendChild(el('span', 'keyword', it.key)); ctx.appendChild(k);
-    var g = it.gapped.split(/_{3,}/); var sp = el('p'); sp.appendChild(document.createTextNode(g[0]));
-    input = el('input'); input.type = 'text'; input.style.width = '14em'; input.setAttribute('aria-label', 'Your answer, using ' + it.key); sp.appendChild(input);
-    sp.appendChild(document.createTextNode(g[1] || '')); ctx.appendChild(sp);
+    ctx.appendChild(el('p', null, it.lead)); var kw = el('p'); kw.appendChild(el('span', 'keyword', it.key)); ctx.appendChild(kw);
+    var g = it.gapped.split(/_{3,}/), sn = el('p'); sn.appendChild(document.createTextNode(g[0])); input = el('input', 'long'); input.setAttribute('aria-label', 'Your answer, using ' + it.key); sn.appendChild(input); sn.appendChild(document.createTextNode(g[1] || '')); ctx.appendChild(sn);
   } else {
-    var s = sentenceFor(p.text, it.q, p.items, pk).split('{{' + it.q + '}}');
-    ctx.appendChild(document.createTextNode(s[0]));
-    if(pk === 'part1'){ var span = el('span', 'gapline', '?'); span.id = 'mg-' + m.paper_id + it.q; ctx.appendChild(span); choice = span; }
-    else { input = el('input'); input.type = 'text'; input.setAttribute('aria-label', 'Your answer' + (it.stem ? ', from ' + it.stem : '')); ctx.appendChild(input); }
+    var s = sentenceFor(p.text, it.q, p.items, pk).split('{{' + it.q + '}}'); ctx.appendChild(document.createTextNode(s[0]));
+    if(pk === 'part1'){ choice = el('span', 'gapline', '\u00a0'); ctx.appendChild(choice); } else { input = el('input'); input.setAttribute('aria-label', 'Your answer' + (it.stem ? ', from ' + it.stem : '')); ctx.appendChild(input); }
     if(pk === 'part3'){ ctx.appendChild(document.createTextNode(' ')); ctx.appendChild(el('span', 'keyword', it.stem)); }
     ctx.appendChild(document.createTextNode(s[1] || ''));
   }
-  box.appendChild(ctx);
-  box.appendChild(el('p', 'was', (pk === 'part1' ? 'You chose: ' : 'You wrote: ') + (m.given || '(blank)')));
-  var fb = el('p', 'fix'); fb.hidden = true;
-  var row = el('div', 'row'), picked = null;
+  box.appendChild(ctx); if(input){ input.type = 'text'; input.autocomplete = 'off'; input.spellcheck = false; input.setAttribute('autocapitalize', 'off'); }
+  var row = el('div', 'row'), chk = el('button', 'btn small main', 'Check'), show = el('button', 'btn small', 'Show answer'), opts = null; chk.type = show.type = 'button';
   if(pk === 'part1'){
-    var opts = el('div', 'opts'); opts.style.width = '100%';
-    ['A', 'B', 'C', 'D'].forEach(function(L){
-      var b = el('button', 'opt'); b.type = 'button'; b.appendChild(el('b', null, L)); b.appendChild(document.createTextNode(it.options[L]));
-      b.addEventListener('click', function(){ picked = L; choice.textContent = it.options[L]; Array.prototype.forEach.call(opts.children, function(x){ x.classList.remove('on'); }); b.classList.add('on'); });
-      opts.appendChild(b);
-    });
-    box.appendChild(opts);
+    opts = el('div', 'opts'); ['A', 'B', 'C', 'D'].forEach(function(L){
+      var b = el('button', 'opt'); b.type = 'button'; b.dataset.l = L; b.setAttribute('aria-pressed', 'false'); b.appendChild(el('b', null, L)); b.appendChild(document.createTextNode(it.options[L]));
+      b.addEventListener('click', function(){ picked = L; choice.textContent = it.options[L]; Array.prototype.forEach.call(opts.children, function(x){ var on = x === b; x.classList.toggle('on', on); x.classList.remove('wrong'); x.setAttribute('aria-pressed', on ? 'true' : 'false'); }); }); opts.appendChild(b);
+    }); box.appendChild(opts);
   }
-  var chk = el('button', 'btn small main', 'Check'); chk.type = 'button';
-  var show = el('button', 'btn small', 'Show answer'); show.type = 'button';
-  function reveal(ok){
-    fb.hidden = false; fb.className = ok ? 'fix' : 'was';
-    var ans = accepted(pk, it)[0].replace(/\s*\|\s*/g, ' ');
-    fb.textContent = (ok ? 'Correct. ' : 'Answer: ' + ans + '. ') + (it.explain ? it.explain.replace(/\*\*/g, '') : '');
+  function lock(ok){
+    chk.hidden = show.hidden = true; if(input) input.readOnly = true; if(choice) choice.classList.toggle('right', ok);
+    if(opts) Array.prototype.forEach.call(opts.children, function(x){ x.disabled = true; if(x.dataset.l === it.answer) x.classList.add('right'); });
   }
   chk.addEventListener('click', function(){
-    var v = pk === 'part1' ? (picked ? it.options[picked] : '') : (input ? input.value : '');
-    if(!String(v).trim()){ if(input) input.focus(); return; }
-    var ok = accepted(pk, it).some(function(a){ return same(a, v); });
-    reveal(ok);
-    if(ok){ DB.resolve(m.paper_id, it.q); chk.disabled = true; show.disabled = true; box.classList.add('fixed');
-      if(input){ input.readOnly = true; } if(choice) choice.classList.add('right');
-      Array.prototype.forEach.call(box.querySelectorAll('.opts .opt'), function(x){ x.disabled = true; });
-      if(!box.querySelector('.done')) box.firstChild.appendChild(el('span', 'done', 'Fixed'));
-      if(onFixed) onFixed(); }
+    var v = pk === 'part1' ? (picked ? it.options[picked] : '') : input.value; if(!String(v).trim()){ if(input) input.focus(); return; }
+    var ok = accepted(pk, it).some(function(a){ return same(a, v); }); box.classList.toggle('fixed', ok);
+    if(ok) DB.resolve(m.paper_id, it.q); else if(opts) Array.prototype.forEach.call(opts.children, function(x){ if(x.dataset.l === picked) x.classList.add('wrong'); });
+    why(ok); if(ok || once) lock(ok); said(ok);
   });
-  show.addEventListener('click', function(){ reveal(false); });
-  if(input) input.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); chk.click(); } });
+  show.addEventListener('click', function(){ why(false, true); if(once) lock(false); said(false); });
+  if(input) input.addEventListener('keydown', function(e){ if(e.key === 'Enter' && !chk.hidden){ e.preventDefault(); chk.click(); } });
   row.appendChild(chk); row.appendChild(show); box.appendChild(row); box.appendChild(fb);
   return box;
 }
+
 
 /* ---------- writing: write in the browser, then compare with two model answers ---------- */
 var CRIT = [['content', 'Content'], ['communicative', 'Communicative Achievement'], ['organisation', 'Organisation'], ['language', 'Language']];
