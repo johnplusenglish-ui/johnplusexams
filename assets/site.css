@@ -825,3 +825,4 @@ body[data-page="app-home"] .top{border-bottom-color:var(--line)}
 .mk .mkfb p{margin:0;color:var(--ink);max-width:none}.mk .mkfb p+p{margin-top:.375rem}.mkright{font-weight:700}.mk .mist .was{font:400 1rem/1.5 var(--exam)}
 .mk .mist .ctx input{font-size:inherit}.practising .mkbody{padding-top:1.75rem}
 @media (max-width:760px){.mkrow.open .mkline{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.125rem 1rem}.mkrow.open .mkclose{grid-column:2}.mkrow.open:not(.rd) .mkgiven{grid-column:1}.mkrow.open.rd .mkgiven{display:none}.mkrow.open.rd .mktext{grid-column:1}}
+@media (max-width:359px){.mk .mist .opts{grid-template-columns:minmax(0,1fr)}}
