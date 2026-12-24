@@ -12,10 +12,12 @@ Each file in pages/ starts with a front-matter block:
 ---
 <html body content>
 """
-import os, re, glob, hashlib, json
+import os, re, glob, hashlib, json, sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SITE = "https://johnplusexams.com"
+sys.path.insert(0, os.path.join(ROOT, "src")); sys.dont_write_bytecode = True
+from levels import LEVELS, SHARED_DESC
 FONTS = open(os.path.join(ROOT, "assets/fonts/fonts.css")).read()
 SUPABASE_JS = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.min.js"
 
@@ -66,7 +68,10 @@ FOOT = """</main>
 <footer class="site-foot"><div class="wrap">
   <div><a class="logo" href="/"><svg class="logo-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"></path><path d="M15 3v4h4"></path><path d="M9 14l2 2 4-4"></path></svg><span class="logo-text">john<span>plus</span>exams</span></a><p class="small">Exam practice by John from <a href="https://johnplusenglish.com">johnplusenglish</a>.</p></div>
   <nav aria-label="Footer">
+    <a href="/b2-first/">B2 First</a>
     <a href="/c1-use-of-english/">C1 Advanced</a>
+    <a href="/c2-proficiency/">C2 Proficiency</a>
+    <a href="/free/">Free tests</a>
     <a href="/pricing/">Pricing</a>
     <a href="/app/">My account</a>
     <a href="/terms/">Terms</a>
@@ -90,10 +95,21 @@ CONNECT = '<link rel="preconnect" href="%s" crossorigin>\n<link rel="preconnect"
 PRE = """<script>if(!/review=1/.test(location.search)){var h=document.documentElement;h.className='pre';h.setAttribute('data-lv',(/(?:id=|\\/free\\/)(\\w\\d)/.exec(location.href)||[])[1]||'')}</script>"""
 
 
+def level_pages():
+    """The B2, C1 and C2 pages: src/level_template.html filled in from src/levels.py."""
+    t = open(os.path.join(ROOT, "src/level_template.html"), encoding="utf-8").read()
+    for lv, d in LEVELS.items():
+        q = d["q"]
+        v = dict(d, lv=lv, LV=lv.upper(), desc=SHARED_DESC.format(name=d["name"]), **{"q" + k: q[k] for k in ("n", "before", "after", "fill", "why", "answer")})
+        v["qoptions"] = "\n".join('      <label class="opt %s"><input type="radio" name="t"><b>%s</b>%s</label>' % ("yes" if a == q["answer"] else "no", a, o) for a, o in zip("ABCD", q["options"]))
+        assert q["options"]["ABCD".index(q["answer"])] == q["fill"] and os.path.exists(os.path.join(ROOT, "guides", d["guide"]))
+        v["others"] = " or ".join('<a href="/%s">%s</a>' % (o["path"].replace("index.html", ""), o["name"]) for k, o in LEVELS.items() if k != lv)
+        yield "level " + lv, re.sub(r"\{\{(\w+)\}\}", lambda m: str(v[m.group(1)]), t)
+
+
 def build():
     out = []
-    for f in sorted(glob.glob(os.path.join(ROOT, "pages", "*.html"))):
-        raw = open(f, encoding="utf-8").read()
+    for f, raw in [(f, open(f, encoding="utf-8").read()) for f in sorted(glob.glob(os.path.join(ROOT, "pages", "*.html")))] + list(level_pages()):
         meta_s, body = raw.split("\n---\n", 1)
         meta = dict(l.split(":", 1) for l in meta_s.strip().splitlines() if ":" in l)
         meta = {k.strip(): v.strip() for k, v in meta.items()}
@@ -114,7 +130,7 @@ def build():
         else:
             navhtml = NAV_PUBLIC.format(free=cur if nav == "free" else "", c1=cur if nav == "c1" else "", pricing=cur if nav == "pricing" else "")
         html = HEAD.format(nav=navhtml, title=meta["title"], description=meta["description"].replace('"', "&quot;"), url=url, site=SITE,
-                           fonts=FONTS, warm=CONNECT if app else "", extra_head=meta.get("head", "") + (PRE if pg in ("app-writing", "app-speaking") else ""), body_attr=' data-page="%s"' % meta.get("page", nav or "page"))
+                           fonts=FONTS, warm=CONNECT if app else "", extra_head=meta.get("head", "") + (PRE if pg in ("app-writing", "app-speaking") else ""), body_attr=' data-page="%s"' % meta.get("page", nav or "page") + (' data-lv="%s"' % meta["lv"] if "lv" in meta else ""))
         html += body.strip() + "\n" + FOOT.format(scripts=scripts)
         for bad in ("—", "–"):
             assert bad not in html, "dash in %s" % f

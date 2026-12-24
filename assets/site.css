@@ -865,3 +865,12 @@ body:is([data-page=app-home],[data-page=app-mistakes],[data-page=app-review]):no
 /* a three-figure count of mistakes makes room for itself on a phone */
 @media (max-width:440px){.top:has(.ncount.long) .logo-icon{display:none}}
 @media (max-width:359px){.ncount.long{display:none}}
+
+/* The B2, C1 and C2 pages */
+.packs th a{color:inherit;text-decoration-color:var(--line);text-decoration-thickness:1px}.packs th a:hover{text-decoration-color:currentColor}
+.lvin td{vertical-align:top}.lvin td span{display:block;color:var(--soft)}
+.lvguide{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(1.5rem,5vw,4rem);align-items:center;border-block:1px solid var(--ink);padding-block:clamp(1.75rem,4vw,2.75rem)}
+.lvguide p{color:var(--soft);margin:.75rem 0 1.375rem;max-width:46ch}
+.gpages{display:grid;grid-template-columns:1fr 1fr;gap:clamp(.625rem,2vw,1.25rem)}.gpages img{width:100%;border:1px solid var(--line)}
+.lvother{margin-top:clamp(2rem,5vw,3rem);color:var(--soft)}
+@media (max-width:760px){.lvguide{grid-template-columns:minmax(0,1fr)}}
