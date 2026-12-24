@@ -826,3 +826,26 @@ body[data-page="app-home"] .top{border-bottom-color:var(--line)}
 .mk .mist .ctx input{font-size:inherit}.practising .mkbody{padding-top:1.75rem}
 @media (max-width:760px){.mkrow.open .mkline{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.125rem 1rem}.mkrow.open .mkclose{grid-column:2}.mkrow.open:not(.rd) .mkgiven{grid-column:1}.mkrow.open.rd .mkgiven{display:none}.mkrow.open.rd .mktext{grid-column:1}}
 @media (max-width:359px){.mk .mist .opts{grid-template-columns:minmax(0,1fr)}}
+
+/* ---------- Moving about: quick and quiet. Pages fade into each other, menus and lines open, buttons answer the press ---------- */
+html:not(:has(body.x)){overflow-y:scroll}
+/* the footer waits for the page above it; if something goes wrong it shows by itself */
+body:is([data-page=app-home],[data-page=app-mistakes],[data-page=app-review]):not(.drawn) .site-foot{visibility:hidden;animation:foot 0s 4s forwards}@keyframes foot{to{visibility:visible}}
+/* "Loading" only appears if there's really something to wait for */
+.wait{animation:fade .15s ease-out .5s both}@keyframes fade{from{opacity:0}}
+:is(.btn,.sectab,.lvtab,.tnum,.mkpart,.opt,.mkline):hover{transition:background-color .12s ease-out}
+.btn:active:not(:disabled),.mkpart:active:not(:disabled),.tnum:active{filter:brightness(.92)}
+.lvband{transition:background-color .2s ease-out,box-shadow .2s ease-out}
+@media (prefers-reduced-motion:no-preference){
+  @view-transition{navigation:auto}
+  ::view-transition-old(root),::view-transition-new(root){animation-duration:.12s;animation-timing-function:ease-out}
+  #lvpanel.swap{animation:fade .15s ease-out}
+  .mkrow .mist:not([hidden]),.mkgroup[open]>.mkrows{animation:fadeUp .2s cubic-bezier(.22,1,.36,1)}@keyframes fadeUp{from{opacity:0;transform:translateY(-6px)}}
+  @supports (interpolate-size:allow-keywords){
+    :root{interpolate-size:allow-keywords}
+    details::details-content{height:0;overflow:clip;transition:height .2s cubic-bezier(.22,1,.36,1),content-visibility .2s allow-discrete}
+    details[open]::details-content{height:auto}
+    .mkgroup[open]>.mkrows{animation:none}
+  }
+}
+@media (prefers-reduced-motion:reduce){.wait{animation:none}.lvband,:is(.btn,.sectab,.lvtab,.tnum,.mkpart,.opt,.mkline):hover{transition-duration:.01ms}}
