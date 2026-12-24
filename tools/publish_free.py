@@ -5,9 +5,10 @@
 
 The free tests are public on purpose: one full test for each level, written only for this, and checked by the same rules as the
 paid papers. Reads free-<pack>-uoe.json, -reading.json, -writing.json and -speaking.json, and the photos in free-<pack>-photos/.
-C1 Use of English is src/sample-c1.json. Writes free/data/ and free/photos/; then run build.py.
+C1 Use of English is src/sample-c1.json. The two PDFs of each paper sit next to
+its JSON (free-c1-uoe-student.pdf). Writes free/data/, free/photos/ and free/pdf/; then run build.py.
 """
-import argparse, json, os, sys
+import argparse, json, os, shutil, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import publish_papers as U, publish_reading as R, publish_writing as W, publish_speaking as S
 
@@ -25,7 +26,7 @@ def main():
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
     src = os.path.expanduser(a.src)
-    errs, out, pics = [], {}, []
+    errs, out, pics, pdfs = [], {}, [], []
     for p, lv in LEVEL.items():
         got = {}
         for kind, M in (("uoe", U), ("reading", R), ("writing", W), ("speaking", S)):
@@ -35,6 +36,13 @@ def main():
                 continue
             got[kind] = load(f)
             errs += M.validate(got[kind], p, os.path.basename(f))
+            for who in ("student", "teacher"):
+                q = os.path.join(src, "free-%s-%s-%s.pdf" % (p, kind, who))
+                if not os.path.exists(q):
+                    errs.append("missing " + os.path.basename(q))
+                elif os.path.exists(f) and f.startswith(src) and os.path.getmtime(q) < os.path.getmtime(f):
+                    errs.append(os.path.basename(q) + " is older than its JSON: build it again")
+                pdfs.append((q, "free-%s-%s-%s.pdf" % (p, {"uoe": "use-of-english"}.get(kind, kind), {"student": "paper", "teacher": "answers"}[who])))
         if errs or len(got) < 4:
             continue
         base = lambda k, kind: {"id": "%s-%s00" % (p, k), "pack": p, "kind": kind, "level": lv, "name": "Free test"}
@@ -62,7 +70,7 @@ def main():
     if errs:
         print("\n".join(errs))
         sys.exit("%d problem(s). Nothing was written." % len(errs))
-    print("all checks pass: %d papers, %d photos" % (len(out), len(pics)))
+    print("all checks pass: %d papers, %d photos, %d PDFs" % (len(out), len(pics), len(pdfs)))
     if a.check:
         return
     os.makedirs(os.path.join(ROOT, "free/data"), exist_ok=True)
@@ -72,7 +80,10 @@ def main():
         dst = os.path.join(ROOT, "free/photos", dst)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         S.save_photo(q, dst)
-    print("written to free/data and free/photos. Now run build.py")
+    os.makedirs(os.path.join(ROOT, "free/pdf"), exist_ok=True)
+    for q, name in pdfs:
+        shutil.copyfile(q, os.path.join(ROOT, "free/pdf", name))
+    print("written to free/data, free/photos and free/pdf. Now run build.py")
 
 
 if __name__ == "__main__":

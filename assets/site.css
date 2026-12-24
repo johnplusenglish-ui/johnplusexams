@@ -777,3 +777,4 @@ body[data-page="app-home"] .top{border-bottom-color:var(--line)}
 .tbl.free th{width:17rem;white-space:normal}.tbl.free td{color:var(--soft)}.tbl.free th span{display:block;margin-top:2px;color:var(--soft);font:400 .94rem/1.4 var(--text)}
 .freebuy{margin-top:.875rem;color:var(--soft)}
 @media (max-width:760px){.tbl.free,.tbl.free tbody{display:block}.tbl.free tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.125rem 1rem;align-items:center;padding:1rem 0;border-bottom:1px solid var(--rule)}.tbl.free th,.tbl.free td{display:block;width:auto;border:0;padding:0}.tbl.free td{grid-column:1}.tbl.free .go{grid-column:2;grid-row:1/3}}
+.fpdf{display:block;margin-top:.25rem;font-size:.94rem}.fpdf a{display:inline-block;padding:.5rem .375rem}
