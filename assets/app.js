@@ -1010,7 +1010,7 @@ function mistakesPage(user){
         var c = left(lv, k).length, b = el('button', 'mkpart'); b.type = 'button'; b.disabled = !c && k !== part; b.appendChild(el('span', 'mkp', 'Part ' + k.slice(4))); b.appendChild(el('span', 'mkn', String(c)));
         b.setAttribute('aria-pressed', k === part ? 'true' : 'false'); b.setAttribute('aria-label', 'Part ' + k.slice(4) + ', ' + partName(lv, k) + ', ' + c + ' to fix'); b.addEventListener('click', function(){ openPart(k); }); pick.appendChild(b);
       });
-      var mc = document.querySelector('[data-mcount]'), t = rows.filter(function(r){ return !r.done && !r.lost; }).length; if(mc) mc.textContent = t ? String(t) : ''; navKeep('count', t);
+      var mc = document.querySelector('[data-mcount]'), t = rows.filter(function(r){ return !r.done && !r.lost; }).length; if(mc) navCount(mc, t); navKeep('count', t);
     }
 
     /* ---- one part: only its own papers are fetched ---- */
@@ -2019,14 +2019,15 @@ function readingPage(user){
 }
 /* The header on signed-in pages: Sign out, the count on My Mistakes, and Review for reviewers. */
 function navParts(){ return {so: document.querySelector('[data-signout]'), mc: document.querySelector('[data-mcount]'), rv: document.querySelector('[data-reviewer]')}; }
+function navCount(mc, n){ mc.textContent = n ? String(n) : ''; mc.classList.toggle('long', n > 99); }
 function navKeep(k, v){ var n = LS.get('jpx-nav', {}); n[k] = v; LS.set('jpx-nav', n); }
-function navEarly(){ var n = LS.get('jpx-nav', null), p = navParts(); if(!n) return; if(p.so) p.so.hidden = false; if(p.mc && n.count) p.mc.textContent = String(n.count); if(p.rv && n.review) p.rv.hidden = false; }
+function navEarly(){ var n = LS.get('jpx-nav', null), p = navParts(); if(!n) return; if(p.so) p.so.hidden = false; if(p.mc && n.count) navCount(p.mc, n.count); if(p.rv && n.review) p.rv.hidden = false; }
 function appNav(user){
   var p = navParts(), so = p.so, mc = p.mc, rv = p.rv;
   if(!user){ try{ localStorage.removeItem('jpx-nav'); }catch(e){} if(so) so.hidden = true; if(mc) mc.textContent = ''; if(rv) rv.hidden = true; return; }
   navKeep('on', 1);
   if(so){ so.hidden = false; so.addEventListener('click', function(){ try{ localStorage.removeItem('jpx-nav'); }catch(e){} DB.signOut().then(function(){ location.href = '/'; }); }); }
-  if(mc) DB.allMistakes().then(function(all){ var n = all.filter(function(m){ return !m.resolved; }).length; mc.textContent = n ? String(n) : ''; navKeep('count', n); }).catch(function(){});
+  if(mc) DB.allMistakes().then(function(all){ var n = all.filter(function(m){ return !m.resolved; }).length; navCount(mc, n); navKeep('count', n); }).catch(function(){});
   if(rv && LIVE) DB.reviewer().then(function(yes){ rv.hidden = !yes; navKeep('review', yes ? 1 : 0); }).catch(function(){});
 }
 
