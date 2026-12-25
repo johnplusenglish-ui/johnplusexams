@@ -20,16 +20,17 @@
 @font-face{font-family:'Outfit';font-style:normal;font-weight:100 900;font-display:swap;src:url(/assets/fonts/outfit-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF}
 @font-face{font-family:'Outfit';font-style:normal;font-weight:100 900;font-display:swap;src:url(/assets/fonts/outfit-latin.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
 </style>
-<link rel="stylesheet" href="/assets/site.css?v=772b2d0d">
+<link rel="stylesheet" href="/assets/site.css?v=bffac98f">
 </head>
 <body data-page="home">
 <a class="sr" href="#main">Skip to the content</a>
 <header class="top"><div class="wrap">
   <a class="logo" href="/" aria-label="johnplusexams home"><svg class="logo-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"></path><path d="M15 3v4h4"></path><path d="M9 14l2 2 4-4"></path></svg><span class="logo-text">john<span>plus</span>exams</span></a>
 <nav class="nav" aria-label="Main">
-    <a href="/#levels">Exams</a>
-    <a class="hide-sm" href="/free/">Free test</a>
-    <a class="hide-sm" href="/pricing/">Pricing</a>
+    <span class="links"><a href="/#levels">Exams</a>
+    <a href="/guides/">Free guides</a>
+    <a href="/free/">Free test</a>
+    <a href="/pricing/">Pricing</a></span>
     <a class="btn small" href="/app/" data-account>Sign in</a>
   </nav>
 </div></header>
@@ -65,12 +66,21 @@
   <table class="tbl packs">
   <thead><tr><th scope="col">Exam</th><th scope="col">What you get</th><th scope="col">12 months</th><th scope="col"><span class="sr">Buy</span></th></tr></thead>
   <tbody>
-    <tr data-lv="b2"><th scope="row">B2 First</th><td><b>10 full tests</b><span class="bonus">Bonus: 20 extra Use of English papers</span><a class="tryit" href="/free/#b2" aria-label="Try B2 First free">Try it free</a></td><td class="pr">€15</td><td class="go"><a class="btn main" href="/pricing/#buy" data-buy="b2">Buy now</a></td></tr>
-    <tr data-lv="c1"><th scope="row">C1 Advanced</th><td><b>10 full tests</b><span class="bonus">Bonus: 20 extra Use of English papers</span><a class="tryit" href="/free/#c1" aria-label="Try C1 Advanced free">Try it free</a></td><td class="pr">€15</td><td class="go"><a class="btn main" href="/pricing/#buy" data-buy="c1">Buy now</a></td></tr>
-    <tr data-lv="c2"><th scope="row">C2 Proficiency</th><td><b>10 full tests</b><span class="bonus">Bonus: 20 extra Use of English papers</span><a class="tryit" href="/free/#c2" aria-label="Try C2 Proficiency free">Try it free</a></td><td class="pr">€15</td><td class="go"><a class="btn main" href="/pricing/#buy" data-buy="c2">Buy now</a></td></tr>
+    <tr data-lv="b2"><th scope="row"><a href="/b2-first/">B2 First</a></th><td><b>10 full tests</b><span class="bonus">Bonus: 20 extra Use of English papers</span><a class="tryit" href="/free/#b2" aria-label="Try B2 First free">Try it free</a></td><td class="pr">€15</td><td class="go"><a class="btn main" href="/pricing/#buy" data-buy="b2">Buy now</a></td></tr>
+    <tr data-lv="c1"><th scope="row"><a href="/c1-use-of-english/">C1 Advanced</a></th><td><b>10 full tests</b><span class="bonus">Bonus: 20 extra Use of English papers</span><a class="tryit" href="/free/#c1" aria-label="Try C1 Advanced free">Try it free</a></td><td class="pr">€15</td><td class="go"><a class="btn main" href="/pricing/#buy" data-buy="c1">Buy now</a></td></tr>
+    <tr data-lv="c2"><th scope="row"><a href="/c2-proficiency/">C2 Proficiency</a></th><td><b>10 full tests</b><span class="bonus">Bonus: 20 extra Use of English papers</span><a class="tryit" href="/free/#c2" aria-label="Try C2 Proficiency free">Try it free</a></td><td class="pr">€15</td><td class="go"><a class="btn main" href="/pricing/#buy" data-buy="c2">Buy now</a></td></tr>
     <tr class="all"><th scope="row">All three levels</th><td>Every paper at every level, €15 less than buying them one by one</td><td class="pr">€30</td><td class="go"><a class="btn main" href="/pricing/#buy" data-buy="all">Buy now</a></td></tr>
   </tbody>
 </table>
+</section>
+
+<section class="band" aria-labelledby="guides">
+  <div class="sec-head"><h2 id="guides">Free guides to the exam</h2><p>Every part explained simply, with tips and examples. You don't need to sign in.</p></div>
+<div class="gd3">
+  <div data-lv="b2"><a class="gcov" href="/guides/b2-first-guide.pdf" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><img src="/assets/img/guide-b2-1.webp" alt="" width="700" height="990" loading="lazy"></a><div><h3>B2 First</h3><p>12 pages, PDF</p><a class="btn main" href="/guides/b2-first-guide.pdf" target="_blank" rel="noopener" aria-label="Open the B2 First guide">Open the guide</a></div></div>
+  <div data-lv="c1"><a class="gcov" href="/guides/c1-advanced-guide.pdf" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><img src="/assets/img/guide-c1-1.webp" alt="" width="700" height="990" loading="lazy"></a><div><h3>C1 Advanced</h3><p>13 pages, PDF</p><a class="btn main" href="/guides/c1-advanced-guide.pdf" target="_blank" rel="noopener" aria-label="Open the C1 Advanced guide">Open the guide</a></div></div>
+  <div data-lv="c2"><a class="gcov" href="/guides/c2-proficiency-guide.pdf" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><img src="/assets/img/guide-c2-1.webp" alt="" width="700" height="990" loading="lazy"></a><div><h3>C2 Proficiency</h3><p>12 pages, PDF</p><a class="btn main" href="/guides/c2-proficiency-guide.pdf" target="_blank" rel="noopener" aria-label="Open the C2 Proficiency guide">Open the guide</a></div></div>
+</div>
 </section>
 
 <section class="band grid2">
@@ -83,7 +93,7 @@
       <tr><td class="no">Paper 4</td><td>Speaking, with the pictures and model answers</td></tr>
     </tbody>
   </table>
-  <p class="muted" style="margin-top:14px">Paper 3, Listening, isn't included yet.</p>
+  <p class="muted" style="margin-top:14px">Paper 3, Listening, is in Test 1 so far. Tests 2 to 10 are on the way.</p>
   </div>
   <div>
     <h2 style="margin-bottom:18px">How it works</h2>
@@ -119,7 +129,11 @@
 <footer class="site-foot"><div class="wrap">
   <div><a class="logo" href="/"><svg class="logo-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"></path><path d="M15 3v4h4"></path><path d="M9 14l2 2 4-4"></path></svg><span class="logo-text">john<span>plus</span>exams</span></a><p class="small">Exam practice by John from <a href="https://johnplusenglish.com">johnplusenglish</a>.</p></div>
   <nav aria-label="Footer">
+    <a href="/b2-first/">B2 First</a>
     <a href="/c1-use-of-english/">C1 Advanced</a>
+    <a href="/c2-proficiency/">C2 Proficiency</a>
+    <a href="/guides/">Free guides</a>
+    <a href="/free/">Free tests</a>
     <a href="/pricing/">Pricing</a>
     <a href="/app/">My account</a>
     <a href="/terms/">Terms</a>

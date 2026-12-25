@@ -1,0 +1,82 @@
+title: {{name}} practice tests with answers · johnplusexams
+description: {{desc}}
+path: {{path}}
+nav: c1
+page: level
+lv: {{lv}}
+---
+<section class="hero">
+  <div>
+    <h1>10 full {{name}} practice tests.</h1>
+    <p class="lede">Reading and Use of English is marked at once, with a short explanation for every answer. Writing and Speaking come with model answers.</p>
+    <div class="cta">
+      <a class="btn main" href="#pricing">Get the {{LV}} pack</a>
+      <a class="btn" href="/free/#{{lv}}">Try a free test</a>
+    </div>
+  </div>
+  <form class="try" aria-labelledby="try-h">
+    <h2 id="try-h">Part 1</h2>
+    <p class="rub">For question <b>{{qn}}</b>, decide which answer (<b>A, B, C or D</b>) best fits the gap.</p>
+    <p class="q">{{qbefore}} <b>({{qn}})</b> <span class="gapline"><span class="fill">{{qfill}}</span>&nbsp;</span> {{qafter}}</p>
+    <fieldset class="opts">
+      <legend class="sr">Question {{qn}}</legend>
+{{qoptions}}
+    </fieldset>
+    <p class="ask">Choose an answer. It marks itself.</p>
+    <p class="why y"><b class="g">Correct.</b> {{qwhy}}</p>
+    <p class="why n"><b class="r">Not quite.</b> The answer is {{qanswer}}. {{qwhy}}</p>
+  </form>
+</section>
+
+<section class="band grid2" aria-labelledby="inside">
+  <div>
+    <h2 id="inside" style="margin-bottom:18px">What's in a full test</h2>
+    <table class="tbl lvin">
+    <tbody>
+      <tr><td class="no">Paper 1</td><td><b>Reading and Use of English</b><span>{{r_time}}, Parts 1 to {{r_parts}}, {{r_marks}}</span></td></tr>
+      <tr><td class="no">Paper 2</td><td><b>Writing</b><span>{{w_time}}, {{w_words}}</span><span>{{w_what}}, with two model answers for every task</span></td></tr>
+      <tr><td class="no">Paper 4</td><td><b>Speaking</b><span>{{s_time}}</span><span>{{s_what}}, with the pictures and model answers</span></td></tr>
+    </tbody>
+  </table>
+  <p class="muted" style="margin-top:14px">Paper 3, Listening, is in Test 1 so far. Tests 2 to 10 are on the way.</p>
+  </div>
+  <div id="pricing">
+    <h2 style="margin-bottom:18px">The {{LV}} pack, €15</h2>
+    <ul class="ticks">
+      <li>10 full tests online, on your phone or computer</li>
+      <li>Bonus: 20 extra Use of English papers</li>
+      <li>Reading and Use of English marked at once, with an explanation for every answer</li>
+      <li>Model answers for Writing and Speaking</li>
+      <li>My Mistakes and your progress</li>
+      <li>Student PDFs, and teacher PDFs with the key and explanations</li>
+      <li>Teachers can use the papers with their own classes</li>
+    </ul>
+    <p class="muted" style="margin:16px 0">One payment for 12 months. Nothing renews automatically. There is no separate price for teachers.</p>
+    <a class="btn main" href="/pricing/#buy" data-buy="{{lv}}">Buy the {{LV}} pack</a>
+  </div>
+</section>
+
+<section class="band lvguide" aria-labelledby="guide">
+  <div>
+    <h2 id="guide">A free guide to {{name}}</h2>
+    <p>Every part of the exam in {{pages}} pages: what you do, how to do it, an example and what to be careful about. It also has a plan for your time and a list for exam day.</p>
+    <a class="btn main" href="/guides/{{guide}}" target="_blank" rel="noopener">Open the guide (PDF)</a>
+  </div>
+  <a class="gpages" href="/guides/{{guide}}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"><img src="/assets/img/guide-{{lv}}-1.webp" alt="" width="700" height="990" loading="lazy"><img src="/assets/img/guide-{{lv}}-2.webp" alt="" width="700" height="990" loading="lazy"></a>
+</section>
+
+<section class="band" aria-labelledby="shots">
+  <h2 id="shots" style="margin-bottom:18px">After you check</h2>
+  <figure class="shot"><img src="/assets/img/{{lv}}-checked.webp" alt="A checked {{name}} Part 1: the text on the left, the marked answers on the right" width="1920" height="1200" loading="lazy"></figure>
+</section>
+
+<section class="band" aria-labelledby="faq" style="max-width:var(--read)">
+  <h2 id="faq" style="margin-bottom:14px">Questions</h2>
+  <details><summary>What score do I need to pass {{name}}?</summary><p>{{score}}</p></details>
+  <details><summary>Are these real Cambridge papers?</summary><p>No. They are new, original papers in the same format as the exam: the same parts, task types and number of questions.</p></details>
+  <details><summary>Do I need to install anything?</summary><p>No. Sign in with your email and the papers open in your browser, on a phone, tablet or computer.</p></details>
+  <details><summary>How does sign-in work?</summary><p>Enter your email and we send you a sign-in link. There is no password to remember. Use the same email you paid with.</p></details>
+  <details><summary>What happens after 12 months?</summary><p>Your access ends and nothing is charged. You can buy another 12 months if you need them, for example for a resit.</p></details>
+  <details><summary>Can I get a refund?</summary><p>No. The papers and PDFs are yours to use and download as soon as you pay, so all sales are final. Try the <a href="/free/#{{lv}}">free test</a> first to see exactly what you get. If something does not work, write to <a href="mailto:hello@johnplusexams.com">hello@johnplusexams.com</a> and we will fix it.</p></details>
+</section>
+<p class="lvother">Preparing for a different exam? {{others}}</p>
