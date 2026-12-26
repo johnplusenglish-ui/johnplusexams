@@ -35,7 +35,7 @@ HEAD = """<!doctype html>
 <meta property="og:type" content="website">
 <meta property="og:image" content="{site}/assets/img/og.jpg">
 <meta name="theme-color" content="#FFFFFF">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
 {warm}<link rel="preload" href="/assets/fonts/outfit-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>{fonts}</style>
@@ -44,7 +44,7 @@ HEAD = """<!doctype html>
 <body{body_attr}>
 <a class="sr" href="#main">Skip to the content</a>
 <header class="top"><div class="wrap">
-  <a class="logo" href="/" aria-label="johnplusexams home"><svg class="logo-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"></path><path d="M15 3v4h4"></path><path d="M9 14l2 2 4-4"></path></svg><span class="logo-text">john<span>plus</span>exams</span></a>
+  <a class="logo" href="/" aria-label="johnplusexams home"><svg class="logo-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5z"></path><path d="M6 10.5v4.5c0 1.5 3 3 6 3s6-1.5 6-3v-4.5"></path><path d="M22 8v6"></path></svg><span class="logo-text">john<span>plus</span>exams</span></a>
 {nav}
 </div></header>
 <main id="main" class="wrap">
@@ -67,7 +67,7 @@ NAV_APP = """<nav class="nav app-nav" aria-label="Main">
 
 FOOT = """</main>
 <footer class="site-foot"><div class="wrap">
-  <div><a class="logo" href="/"><svg class="logo-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"></path><path d="M15 3v4h4"></path><path d="M9 14l2 2 4-4"></path></svg><span class="logo-text">john<span>plus</span>exams</span></a><p class="small">Exam practice by John from <a href="https://johnplusenglish.com">johnplusenglish</a>.</p></div>
+  <div><a class="logo" href="/"><svg class="logo-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5z"></path><path d="M6 10.5v4.5c0 1.5 3 3 6 3s6-1.5 6-3v-4.5"></path><path d="M22 8v6"></path></svg><span class="logo-text">john<span>plus</span>exams</span></a><p class="small">Exam practice by John from <a href="https://johnplusenglish.com">johnplusenglish</a>.</p></div>
   <nav aria-label="Footer">
     <a href="/b2-first/">B2 First</a>
     <a href="/c1-use-of-english/">C1 Advanced</a>
@@ -186,7 +186,7 @@ def build_reader():
     page = page.replace("<main>\n  <div id=\"paper\"></div>", gate)
     page = page.replace("</style>", ".jpx-bar{display:flex;justify-content:space-between;gap:12px;margin:0 0 14px;font-size:.95rem}.jpx-bar a{color:var(--ink);text-decoration:none;font-weight:600}.jpx-bar a:hover{color:var(--sky)}"
                         ".jpx-gate{background:#fff;border-radius:6px;padding:28px;text-align:center;color:var(--soft)}.jpx-gate:empty{display:none}.jpx-gate a{color:var(--sky)}\n</style>", 1)
-    page = page.replace('<meta name="viewport"', '<link rel="icon" href="/favicon.svg" type="image/svg+xml">\n<meta name="robots" content="noindex">\n<meta name="viewport"', 1)
+    page = page.replace('<meta name="viewport"', '<link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">\n<meta name="robots" content="noindex">\n<meta name="viewport"', 1)
     page = page.replace("</head>", CONNECT + '<link rel="preload" href="/assets/paper-engine.js?v=%s" as="script">\n' % ver + '<style>%s</style>\n<link rel="stylesheet" href="/assets/exam.css">\n%s\n<script src="/assets/exam.js"></script>\n</head>' % (FONTS, PRE), 1)
     for bad in ("—", "–"):
         assert bad not in page + engine
