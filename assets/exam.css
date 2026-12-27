@@ -350,3 +350,8 @@ html.pre:has(body.x)::before{display:none}
 }
 @media (max-width:480px){.lmt{gap:0 .875rem}.lsr{flex-direction:column;align-items:flex-start;gap:.125rem;margin:0 0 .625rem;font-size:.94rem}.lopt{gap:0 .25rem;padding-left:0}.llab{display:none}}
 @media (max-width:359px){.lin1{width:9.5rem}.lgo{min-width:6.5rem;padding:.5rem .75rem}}
+
+/* ===== Refinement sample, exam pages. Appended to exam.css. ===== */
+/* Bug fix: "N not answered. Check anyway?" was white on white while the pointer was still on the button */
+.xbar .xbtn.main.sure,.xbar .xbtn.main.sure:hover{background:var(--c);border-color:#fff;color:#fff!important;filter:none}
+.xbar .xbtn.main.sure:hover{filter:brightness(.92)}
