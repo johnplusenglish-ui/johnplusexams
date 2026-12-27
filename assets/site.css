@@ -891,3 +891,71 @@ body:is([data-page=app-home],[data-page=app-mistakes],[data-page=app-review]):no
   .top .wrap:has(.links) .nav{display:contents}
   .top .nav .links{order:3;flex:0 0 100%;justify-content:space-between;gap:.5rem}.top .nav .links+.btn{margin-left:auto}
 }
+
+/* ===== Refinement sample, 2026-12-27: a quiet academic publisher. CSS only: no words, markup or behaviour change.
+   Appended to the end of site.css, so it wins over the rules above without !important. ===== */
+
+/* Tokens: one spacing scale, one type scale, one control height, one corner */
+:root{
+  --s1:.25rem; --s2:.5rem; --s3:.75rem; --s4:1rem; --s5:1.5rem; --s6:2rem; --s7:3rem; --s8:4rem; --s9:6rem;
+  --fs-sm:.875rem; --fs-base:1rem; --fs-md:1.125rem; --fs-lg:1.25rem;
+  --fs-xl:clamp(1.375rem,2.4vw,1.625rem); --fs-2xl:clamp(2rem,4.2vw,2.875rem);
+  --radius:4px; --ctl:2.875rem;
+}
+
+/* Type: lighter headings, tighter tracking, steady line heights */
+h1{font-size:var(--fs-2xl);font-weight:600;letter-spacing:-.022em;line-height:1.1}
+h2{font-size:var(--fs-xl);font-weight:600;letter-spacing:-.012em;line-height:1.2}
+h3{font-family:var(--text);font-size:var(--fs-md);font-weight:600;letter-spacing:-.006em;line-height:1.35}
+.muted,.sec-head p,.steps p{line-height:1.6}
+.tbl .pr,.tbl .no,.steps li::before{font-variant-numeric:tabular-nums}
+
+/* The house mark of the sample: every section opens on a short, thick rule, like a chapter in a handbook */
+.band>.sec-head>h2::before,.band.grid2>div>h2::before,.who h2::before{content:"";display:block;width:2.25rem;height:3px;background:var(--ink);margin-bottom:var(--s4)}
+.who{border-top:0;padding-top:0}
+
+/* Spacing: one rhythm between sections */
+main{padding-block:clamp(var(--s5),4vw,var(--s7)) var(--s9)}
+.band{margin-top:clamp(var(--s8),9vw,var(--s9))}
+.sec-head{gap:var(--s2);margin-bottom:var(--s5)}
+.grid2{gap:clamp(var(--s6),6vw,var(--s8))}
+
+/* Buttons: one height, one corner, one set of states */
+.btn{min-height:var(--ctl);padding:0 1.25rem;border-radius:var(--radius);font:600 .9375rem/1 var(--text);letter-spacing:.003em;transition:background-color .12s ease-out,border-color .12s ease-out,filter .12s ease-out}
+.btn:active{transform:translateY(1px)}
+.btn.small{min-height:2.5rem;padding:0 .875rem;font-size:var(--fs-sm)}
+.tbl .go .btn{min-width:7.25rem}
+a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible,.btn:focus-visible{outline-offset:3px}
+
+/* Front page: a calmer promise, a more present question */
+.hero{padding-block:clamp(var(--s3),3vw,var(--s6));align-items:start}
+.hero>div:first-child{padding-top:clamp(0rem,3vw,var(--s6))}
+.hero h1{max-width:14ch;margin-bottom:var(--s5)}
+.hero .lede{font-size:var(--fs-md);line-height:1.55;max-width:36ch;margin-bottom:var(--s6)}
+.byjohn{margin-top:var(--s6);padding-top:var(--s5);border-top:1px solid var(--rule);max-width:36rem}
+.try{border-top:4px solid var(--lvl);padding:var(--s6) clamp(1.25rem,3.4vw,2.5rem) var(--s5)}
+.try .q{line-height:2}
+
+/* Packs and prices */
+.tbl tbody th{font-weight:600;letter-spacing:-.005em}
+.tbl .pr{font-weight:600;letter-spacing:-.01em}
+.bonus{font-size:var(--fs-sm)}
+
+/* Teacher */
+.who{gap:clamp(var(--s5),4vw,var(--s7))}
+.who h2{margin-bottom:var(--s1)}
+
+/* Free tests: a catalogue. Each level opens on a rule in its own colour; the rows are set like a contents page */
+.freelv{margin-top:clamp(var(--s7),7vw,var(--s8));border-top:3px solid var(--lvl);padding-top:var(--s5)}
+.freelv h2{color:var(--ink);margin-bottom:var(--s5)}
+.tbl.free{border-top:1px solid var(--line)}
+.tbl.free th,.tbl.free td{padding-block:var(--s5)}
+.tbl.free th{font:600 var(--fs-base)/1.35 var(--text)}
+.tbl.free th span{font-size:var(--fs-sm);margin-top:var(--s1);font-variant-numeric:tabular-nums}
+.tbl.free td{font-size:.9375rem;line-height:1.55}
+.fpdf{font-size:var(--fs-sm);color:var(--soft)}
+.freebuy{margin-top:var(--s4);font-size:.9375rem}
+@media (max-width:760px){.tbl.free tr{padding-block:var(--s5)}.tbl.free th,.tbl.free td{padding-block:0}.tbl.free td{margin-top:var(--s2)}.tbl .go .btn{min-width:0}.tbl.free .go .btn{min-width:5.5rem}}
+
+/* Guides */
+.gd3 h3{font-family:var(--head);font-weight:600;font-size:var(--fs-lg)}
