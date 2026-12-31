@@ -6,7 +6,7 @@ This is the contract for Writing papers, between the content sessions (B2, C1, C
 - Paid papers never go in this repo. Not the JSON, not the PDFs, not the seed SQL.
 - Writing is part of the existing level packs (`b2`, `c1`, `c2`). There is no separate product.
 
-What the student does on the site: opens a paper, writes in the browser with a timer and a live word count, and the draft saves to their account. When they press Finish on a task they see a top-band model answer, a band 3 answer with examiner-style comments, and a self-check on the four Cambridge criteria. Nothing is marked by the site.
+What the student does on the site: opens a paper, writes in the browser with a timer and a live word count, and the draft saves to their account. When they press Finish on a task they see a top-band model answer, a mid-range answer with examiner-style comments, and a self-check on the four Cambridge criteria. Nothing is marked by the site.
 
 ## 1. Levels at a glance
 
@@ -127,7 +127,7 @@ The site prints the part headings, "You must answer this question", "Write an an
 
 ### Models
 
-- `band`: `top` is a full-marks or near full-marks answer. `mid` sits around band 3, with real mistakes that are typical for the level.
+- `band`: `top` is a full-marks or near full-marks answer. `mid` is a mid-range answer, with real mistakes that are typical for the level. Mark each criterion on the official scale: at C1 a 3 for Language allows only occasional errors, and at C2 only slips or errors in rarer words, so most of these get 2.
 - `text`: what a candidate would write, as plain text. Paragraphs are separated by a blank line (`\n\n`). A single `\n` is a line break inside a paragraph (for "Dear Ms Hall," or a sign-off). A paragraph that starts with `# ` is a heading, for reports and proposals; the site shows it in bold.
 - `marks`: a whole number from 0 to 5 for each criterion. The top model must score more in total than the mid model.
 - `comments`: one or two sentences for each criterion, written the way an examiner would comment on this answer.

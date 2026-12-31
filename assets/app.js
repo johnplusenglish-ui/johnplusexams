@@ -1427,11 +1427,11 @@ function writingPage(user){
         var panels = [el('div'), el('div'), el('div')];
         panels[0].appendChild(el('p', 'muted', 'A full-marks answer to this task. Read it beside your own: what does it do that yours doesn\'t?'));
         panels[0].appendChild(modelView(t.models[0], 'This answer'));
-        panels[1].appendChild(el('p', 'muted', 'A pass, but not a strong one. The numbers in the text match the examiner\'s notes under it.'));
+        panels[1].appendChild(el('p', 'muted', 'A mid-range answer, with the mistakes left in. Look at the four marks separately. The numbers in the text match the notes under it.'));
         panels[1].appendChild(modelView(t.models[1], 'This answer')); panels[1].appendChild(mistakesList(t));
         panels[2].appendChild(el('p', 'muted', 'Tick what\'s true of your answer, then give yourself a mark out of 5 for each of the four things the examiner marks.'));
         panels[2].appendChild(selfCheck(t, s.self, function(){ s.dirty = true; clearTimeout(timers[t.q]); timers[t.q] = setTimeout(function(){ push(t.q); }, 800); }));
-        var sh = el('div', 'wcompare'); sh.appendChild(el('h2', null, 'Compare your answer')); sh.appendChild(tabset(['Top band', 'Band 3', 'Your check'], panels, 'Compare your answer')); after.appendChild(sh);
+        var sh = el('div', 'wcompare'); sh.appendChild(el('h2', null, 'Compare your answer')); sh.appendChild(tabset(['Top band', 'Mid-range', 'Your check'], panels, 'Compare your answer')); after.appendChild(sh);
         if(scroll) Exam.into(sh.closest('.xpane'), sh, 'top');
       }
       fin.addEventListener('click', function(){
@@ -1503,7 +1503,7 @@ function writingPage(user){
       sh.appendChild(taskSheet(t, pack));
       sh.appendChild(el('h3', null, 'Plan and useful language')); sh.appendChild(planAndBank(t));
       sh.appendChild(el('h3', null, 'Top-band answer')); sh.appendChild(modelView(t.models[0], 'This answer'));
-      sh.appendChild(el('h3', null, 'Band 3 answer')); sh.appendChild(modelView(t.models[1], 'This answer')); sh.appendChild(mistakesList(t));
+      sh.appendChild(el('h3', null, 'Mid-range answer')); sh.appendChild(modelView(t.models[1], 'This answer')); sh.appendChild(mistakesList(t));
       sh.appendChild(el('h3', null, 'Self-check')); sh.appendChild(selfCheck(t, {}, null));
       flagBox(sh, id, t.q, 'question', by, count, 'What should change in question ' + t.q);
       root.appendChild(sh);
