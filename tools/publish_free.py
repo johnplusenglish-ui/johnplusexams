@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Turn the free tests into the public files the site shows.
 
-    python3 tools/publish_free.py --src ~/Documents/johnplusexams-private/free [--check]
+    python3 tools/publish_free.py --src ~/Documents/johnplusexams-private/free [--check] [--listening]
 
 The free tests are public on purpose: one full test for each level, written only for this, and checked by the same rules as the
 paid papers. Reads free-<pack>-uoe.json, -reading.json, -writing.json, -speaking.json and -listening.json, the photos in
@@ -21,53 +21,60 @@ def load(p):
     return json.load(open(p, encoding="utf-8"))
 
 
+def others(p, lv, src, errs, out, pics, pdfs):
+    """Use of English, Reading, Writing and Speaking for one level"""
+    got = {}
+    for kind, M in (("uoe", U), ("reading", R), ("writing", W), ("speaking", S)):
+        f = os.path.join(ROOT, "src/sample-c1.json") if (p, kind) == ("c1", "uoe") else os.path.join(src, "free-%s-%s.json" % (p, kind))
+        if not os.path.exists(f):
+            errs.append("missing " + os.path.basename(f))
+            continue
+        got[kind] = load(f)
+        errs += M.validate(got[kind], p, os.path.basename(f))
+        for who in ("student", "teacher"):
+            q = os.path.join(src, "free-%s-%s-%s.pdf" % (p, kind, who))
+            if not os.path.exists(q):
+                errs.append("missing " + os.path.basename(q))
+            elif os.path.exists(f) and f.startswith(src) and os.path.getmtime(q) < os.path.getmtime(f):
+                errs.append(os.path.basename(q) + " is older than its JSON: build it again")
+            pdfs.append((q, "free-%s-%s-%s.pdf" % (p, {"uoe": "use-of-english"}.get(kind, kind), {"student": "paper", "teacher": "answers"}[who])))
+    if errs or len(got) < 4:
+        return
+    base = lambda k, kind: {"id": "%s-%s00" % (p, k), "pack": p, "kind": kind, "level": lv, "name": "Free test"}
+    t = dict(got["uoe"]["tests"][0], name="Free test")
+    out[p + "-00"] = {"title": "Reading and Use of English", "level": lv, "tests": [t]}
+    r = dict(got["reading"], **base("r", "reading"), minutes=R.LEVELS[p]["minutes"])
+    for k, v in R.LEVELS[p]["parts"].items():
+        r[k]["marks"] = v[3]
+    out[p + "-r00"] = r
+    w = dict(got["writing"], **base("w", "writing"), minutes=W.LEVELS[p]["minutes"])
+    for x in w["tasks"]:
+        x["words"] = list(W.LEVELS[p]["words"][x["part"]])
+        for m in x["models"]:
+            m["words"] = W.count_words(m["text"])
+    out[p + "-w00"] = w
+    s = dict(got["speaking"], **base("s", "speaking"))
+    s.pop("written", None)
+    errs += S.check_photos(os.path.join(src, "free-" + p), s, p, "free-%s-speaking" % p)
+    for sid, ph in S.slots(s, p):
+        ph.pop("prompt", None)
+        ph.pop("says", None)
+        ph.update(slot=sid, src="%s/%s.jpg" % (p, sid))
+        pics.append((S.find_photo(os.path.join(src, "free-%s-photos" % p), sid), ph["src"]))
+    out[p + "-s00"] = s
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", required=True)
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--listening", action="store_true", help="only the Listening tests; everything else stays as it is")
     a = ap.parse_args()
     src = os.path.expanduser(a.src)
     errs, out, pics, pdfs, snd = [], {}, [], [], []
     for p, lv in LEVEL.items():
-        got = {}
-        for kind, M in (("uoe", U), ("reading", R), ("writing", W), ("speaking", S)):
-            f = os.path.join(ROOT, "src/sample-c1.json") if (p, kind) == ("c1", "uoe") else os.path.join(src, "free-%s-%s.json" % (p, kind))
-            if not os.path.exists(f):
-                errs.append("missing " + os.path.basename(f))
-                continue
-            got[kind] = load(f)
-            errs += M.validate(got[kind], p, os.path.basename(f))
-            for who in ("student", "teacher"):
-                q = os.path.join(src, "free-%s-%s-%s.pdf" % (p, kind, who))
-                if not os.path.exists(q):
-                    errs.append("missing " + os.path.basename(q))
-                elif os.path.exists(f) and f.startswith(src) and os.path.getmtime(q) < os.path.getmtime(f):
-                    errs.append(os.path.basename(q) + " is older than its JSON: build it again")
-                pdfs.append((q, "free-%s-%s-%s.pdf" % (p, {"uoe": "use-of-english"}.get(kind, kind), {"student": "paper", "teacher": "answers"}[who])))
-        if errs or len(got) < 4:
-            continue
-        base = lambda k, kind: {"id": "%s-%s00" % (p, k), "pack": p, "kind": kind, "level": lv, "name": "Free test"}
-        t = dict(got["uoe"]["tests"][0], name="Free test")
-        out[p + "-00"] = {"title": "Reading and Use of English", "level": lv, "tests": [t]}
-        r = dict(got["reading"], **base("r", "reading"), minutes=R.LEVELS[p]["minutes"])
-        for k, v in R.LEVELS[p]["parts"].items():
-            r[k]["marks"] = v[3]
-        out[p + "-r00"] = r
-        w = dict(got["writing"], **base("w", "writing"), minutes=W.LEVELS[p]["minutes"])
-        for x in w["tasks"]:
-            x["words"] = list(W.LEVELS[p]["words"][x["part"]])
-            for m in x["models"]:
-                m["words"] = W.count_words(m["text"])
-        out[p + "-w00"] = w
-        s = dict(got["speaking"], **base("s", "speaking"))
-        s.pop("written", None)
-        errs += S.check_photos(os.path.join(src, "free-" + p), s, p, "free-%s-speaking" % p)
-        for sid, ph in S.slots(s, p):
-            ph.pop("prompt", None)
-            ph.pop("says", None)
-            ph.update(slot=sid, src="%s/%s.jpg" % (p, sid))
-            pics.append((S.find_photo(os.path.join(src, "free-%s-photos" % p), sid), ph["src"]))
-        out[p + "-s00"] = s
+        if not a.listening:
+            others(p, lv, src, errs, out, pics, pdfs)
         lid, f, sd = p + "-l00", os.path.join(src, "free-%s-listening.json" % p), os.path.join(src, "free-%s-sound" % p)
         d, lost = L.convert(load(f), p, lid, sd)
         errs += ["%s: %s" % (lid, x) for x in L.check(d, p)] + ["%s: no recording %s" % (lid, x) for x in lost]
