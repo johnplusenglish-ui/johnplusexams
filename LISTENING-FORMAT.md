@@ -89,7 +89,7 @@ John makes the voices with Google's Gemini speech model. What we know:
 - Never tell the voice which words matter. A stressed answer gives the question away.
 - **Record each piece once.** The announcer, the tone, the pauses and the second hearing are added afterwards, so both hearings are identical, as in the exam.
 
-Pauses on the official recordings:
+Pauses on the official recordings. The site gives the reading time itself (`READING` in `assets/exam.js`, and `READ` in `assets/recording.js` for the MP3), so never record it:
 
 | | |
 |---|---|

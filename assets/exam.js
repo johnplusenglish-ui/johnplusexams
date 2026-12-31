@@ -340,44 +340,60 @@ function full(o){
   F.open(run[o.part] ? o.part : run[at] && !o.moved ? at : ps[0].key);
 }
 /* ---------- a listening paper: the booklet page, a strip that plays the recording, and the script beside it after checking ---------- */
-/* One recording at a time, heard twice as in the exam. tracks: [{label, src}]; link(src) gives a fresh address for a file. */
+/* Seconds to read the questions before each part, as on the official recordings; in Part 1 it is before every extract.
+   The same numbers are in recording.js (READ), which makes the one-file version. */
+var READING = {b2: [10, 45, 30, 60], c1: [15, 45, 70, 45], c2: [15, 45, 60, 45]};
+/* One recording at a time, heard twice as in the exam. tracks: [{label, src}]; link(src) gives a fresh address for a file.
+   The first Play of a recording starts the reading time, and the recording follows by itself. "Start now" skips it, and it isn't given twice. */
 function Player(link){
-  var box = el('div', 'lplay'), go = btn('lgo'), ic = el('span', 'lic'), gt = el('span', null, 'Play'), lab = el('b', 'llab'), bar = el('input', 'lbar'), tm = el('span', 'ltm'), hr = el('span', 'lhear'), msg = el('p', 'lmsg'), au = new Audio();
-  var tracks = [], at = 0, time = 1, wait = 0, then = null, tried = false, want = 0, id = null, drag = false;
+  var box = el('div', 'lplay'), go = btn('lgo'), ic = el('span', 'lic'), gt = el('span', null, 'Play'), lab = el('b', 'llab'), bar = el('input', 'lbar'), tm = el('span', 'ltm'), hr = el('span', 'lhear'), msg = el('p', 'lmsg'), rd = el('span', 'lread'), rt = el('span'), rn = el('b'), au = new Audio();
+  var tracks = [], at = 0, time = 1, wait = 0, then = null, tried = false, want = 0, id = null, drag = false, secs = 0, heard = {}, till = 0, tick = 0, due = false;
+  rt.setAttribute('role', 'status'); rn.setAttribute('aria-hidden', 'true'); rd.appendChild(rt); rd.appendChild(rn);
   ic.setAttribute('aria-hidden', 'true'); go.appendChild(ic); go.appendChild(gt); bar.type = 'range'; bar.min = 0; bar.max = 1000; bar.value = 0; bar.setAttribute('aria-label', 'Place in the recording'); msg.setAttribute('role', 'status'); hr.setAttribute('role', 'status'); au.preload = 'metadata';
-  [go, lab, bar, tm, hr, msg].forEach(function(x){ box.appendChild(x); }); box.setAttribute('role', 'region'); box.setAttribute('aria-label', 'Recording');
+  [go, lab, rd, bar, tm, hr, msg].forEach(function(x){ box.appendChild(x); }); box.setAttribute('role', 'region'); box.setAttribute('aria-label', 'Recording');
   function mmss(s){ s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
   function on(){ return !au.paused || !!wait; }
   function paint(){
     var d = au.duration || 0, over = !on() && time === 2 && d && au.currentTime >= d - .05;
-    box.classList.toggle('on', on()); gt.textContent = on() ? 'Pause' : over ? 'Play again' : au.currentTime > .1 || time === 2 ? 'Carry on' : 'Play';
+    box.classList.toggle('on', on()); box.classList.toggle('read', !!till); if(till) rn.textContent = mmss(Math.ceil((till - Date.now()) / 1000));
+    gt.textContent = till ? 'Start now' : on() ? 'Pause' : over ? 'Play again' : au.currentTime > .1 || time === 2 ? 'Carry on' : 'Play';
     lab.textContent = (tracks[at] || {}).label || ''; hr.textContent = wait && then === next ? 'Next one in a moment' : time === 1 ? 'First time' : 'Second time';
     if(!drag) bar.value = d ? Math.round(1000 * au.currentTime / d) : 0; bar.style.setProperty('--p', bar.value / 10 + '%'); tm.textContent = mmss(au.currentTime) + ' / ' + mmss(d); bar.setAttribute('aria-valuetext', mmss(au.currentTime) + ' of ' + mmss(d));
   }
   function say(t){ msg.textContent = t || ''; box.classList.toggle('quiet', !!t); }
-  function hush(){ clearTimeout(wait); wait = 0; then = null; }
+  function hush(){ clearTimeout(wait); wait = 0; then = null; clearInterval(tick); till = tick = 0; due = false; rt.textContent = ''; }
+  function unread(i){ return !!secs && !!tracks[i] && !heard[tracks[i].src]; }
+  function ask(l){ return /^Question/.test(l) ? 'Read q' + l.slice(1) + '.' : /^Extract/.test(l) ? 'Read the questions for ' + l + '.' : 'Read the questions.'; }
+  function read(){
+    hush(); till = Date.now() + secs * 1000; rt.textContent = ask(tracks[at].label) + ' The recording starts in ';
+    start(); au.pause(); /* nothing is heard: a phone only lets a recording start by itself later if a tap has started it once */
+    tick = setInterval(function(){ if(Date.now() >= till) begin(); else paint(); }, 250); paint();
+  }
+  function begin(){ hush(); heard[tracks[at].src] = true; if(au.getAttribute('src')) start(); else due = true; paint(); }
   function load(i, play){
     hush(); at = i; time = 1; tried = false; want = 0; var me = id = {}; au.pause(); au.removeAttribute('src'); paint();
+    if(play && unread(i)){ read(); play = false; }
     return fetchIt(me, play);
   }
-  function fetchIt(me, play){ return link(tracks[at].src).then(function(u){ if(id !== me) return; if(!u) throw 0; au.src = u; if(want) au.currentTime = want; if(play) start(); }).catch(function(){ if(id === me) fail(); }); }
-  function fail(){ say('The recording didn\u2019t load. Check your connection.'); var b = btn('lagain', 'Try again'); b.addEventListener('click', function(){ say(''); tried = false; fetchIt(id = {}, true); }); msg.appendChild(document.createTextNode(' ')); msg.appendChild(b); }
+  function fetchIt(me, play){ return link(tracks[at].src).then(function(u){ if(id !== me) return; if(!u) throw 0; au.src = u; if(want) au.currentTime = want; if(play || due){ due = false; start(); } }).catch(function(){ if(id === me) fail(); }); }
+  function fail(){ hush(); say('The recording didn\u2019t load. Check your connection.'); var b = btn('lagain', 'Try again'); b.addEventListener('click', function(){ say(''); tried = false; if(unread(at) && !want) load(at, true); else fetchIt(id = {}, true); }); msg.appendChild(document.createTextNode(' ')); msg.appendChild(b); }
   function start(){ var p = au.play(); if(p) p.catch(function(e){ if(e && e.name === 'NotAllowedError') paint(); }); }
   function second(){ hush(); time = 2; au.currentTime = 0; start(); }
   function next(){ load(at + 1, true); }
   function later(f, ms){ then = f; wait = setTimeout(f, ms); paint(); }
   go.addEventListener('click', function(){
+    if(till){ begin(); return; } if(au.paused && time === 1 && au.currentTime < .1 && unread(at)){ read(); return; }
     if(wait){ clearTimeout(wait); wait = 0; paint(); return; } if(then){ then(); return; }
     if(!au.paused){ au.pause(); return; }
     if(time === 2 && au.duration && au.currentTime >= au.duration - .05){ time = 1; au.currentTime = 0; } start();
   });
   bar.addEventListener('pointerdown', function(){ drag = true; }); window.addEventListener('pointerup', function(){ drag = false; });
   bar.addEventListener('input', function(){ hush(); if(au.duration) au.currentTime = au.duration * bar.value / 1000; paint(); });
-  au.addEventListener('ended', function(){ if(time === 1) later(second, 3000); else if(at + 1 < tracks.length) later(next, 4000); else paint(); });
+  au.addEventListener('ended', function(){ if(time === 1) later(second, 3000); else if(at + 1 < tracks.length){ if(unread(at + 1)) next(); else later(next, 4000); } else paint(); });
   ['timeupdate', 'play', 'pause', 'loadedmetadata', 'seeked'].forEach(function(e){ au.addEventListener(e, paint); });
   /* The address of a file runs out after a while: ask for a new one, once, and carry on from the same place. */
   au.addEventListener('error', function(){ if(!au.getAttribute('src')) return; if(tried){ fail(); return; } tried = true; want = au.currentTime || 0; fetchIt(id, on()); });
-  return {el: box, au: au, set: function(l, i){ tracks = l || []; hush(); if(!tracks.length){ id = null; au.pause(); au.removeAttribute('src'); say('The recording for this part isn\u2019t ready yet.'); return; } say(''); load(i || 0); }, play: function(i){ if(!tracks.length) return; load(i, true); }, state: function(){ return {at: at, time: time, wait: !!wait}; }};
+  return {el: box, au: au, reading: function(s){ secs = s; if(!s && till){ hush(); paint(); } }, set: function(l, i){ tracks = l || []; hush(); if(!tracks.length){ id = null; au.pause(); au.removeAttribute('src'); say('The recording for this part isn\u2019t ready yet.'); return; } say(''); load(i || 0); }, play: function(i){ if(!tracks.length) return; load(i, true); }, state: function(){ return {at: at, time: time, wait: !!wait, reading: !!till}; }};
 }
 /* What a student types is compared without capitals, full stops or a leading a, an or the. */
 function plain(s){ return String(s || '').toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[.,!?;:"]/g, ' ').replace(/-/g, ' ').replace(/\s+/g, ' ').trim().replace(/^(a|an|the) (?=\S)/, ''); }
@@ -410,6 +426,7 @@ function listening(o){
   function show(k, stage){
     var p = D[k], qs = p.items.map(function(it){ return it.q; }), by = {}, box = {}, cur = null, res = st.done[k] || null, scr = null, A = null, V = null, host = el('div', 'xin lin'), wide = p.type === 'match' && p.tasks.length > 1;
     p.items.forEach(function(it){ by[it.q] = it; }); if(!o.moved){ st.at = k; o.save(); }
+    P.reading(res ? 0 : READING[o.pack][k.slice(4) - 1]);
     if(now !== k){ now = k; P.set(p.sound); }
     stage.textContent = '';
     if(res){ V = Panes(stage, ['Script', 'Questions']); A = el('div', 'xin'); V.text.appendChild(A); V.qs.appendChild(host); scr = V.qs; script(); V.show(1); }
