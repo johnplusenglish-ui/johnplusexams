@@ -344,7 +344,8 @@ function full(o){
    The same numbers are in recording.js (READ), which makes the one-file version. */
 var READING = {b2: [10, 45, 30, 60], c1: [15, 45, 70, 45], c2: [15, 45, 60, 45]};
 /* One recording at a time, heard twice as in the exam. tracks: [{label, src}]; link(src) gives a fresh address for a file.
-   The first Play of a recording starts the reading time, and the recording follows by itself. "Start now" skips it, and it isn't given twice. */
+   The first Play of a recording starts the reading time, and the recording follows by itself. "Start now" skips it, and it isn't given twice.
+   Between the two hearings: 10 seconds, or 5 for the short extracts in Part 1, as in recording.js. After checking it's 3. */
 function Player(link){
   var box = el('div', 'lplay'), go = btn('lgo'), ic = el('span', 'lic'), gt = el('span', null, 'Play'), lab = el('b', 'llab'), bar = el('input', 'lbar'), tm = el('span', 'ltm'), hr = el('span', 'lhear'), msg = el('p', 'lmsg'), rd = el('span', 'lread'), rt = el('span'), rn = el('b'), au = new Audio();
   var tracks = [], at = 0, time = 1, wait = 0, then = null, tried = false, want = 0, id = null, drag = false, secs = 0, heard = {}, till = 0, tick = 0, due = false;
@@ -357,7 +358,7 @@ function Player(link){
     var d = au.duration || 0, over = !on() && time === 2 && d && au.currentTime >= d - .05;
     box.classList.toggle('on', on()); box.classList.toggle('read', !!till); if(till) rn.textContent = mmss(Math.ceil((till - Date.now()) / 1000));
     gt.textContent = till ? 'Start now' : on() ? 'Pause' : over ? 'Play again' : au.currentTime > .1 || time === 2 ? 'Carry on' : 'Play';
-    lab.textContent = (tracks[at] || {}).label || ''; hr.textContent = wait && then === next ? 'Next one in a moment' : time === 1 ? 'First time' : 'Second time';
+    lab.textContent = (tracks[at] || {}).label || ''; hr.textContent = wait && then === next ? 'Next one in a moment' : wait && then === second ? 'Again soon' : time === 1 ? 'First time' : 'Second time';
     if(!drag) bar.value = d ? Math.round(1000 * au.currentTime / d) : 0; bar.style.setProperty('--p', bar.value / 10 + '%'); tm.textContent = mmss(au.currentTime) + ' / ' + mmss(d); bar.setAttribute('aria-valuetext', mmss(au.currentTime) + ' of ' + mmss(d));
   }
   function say(t){ msg.textContent = t || ''; box.classList.toggle('quiet', !!t); }
@@ -389,7 +390,7 @@ function Player(link){
   });
   bar.addEventListener('pointerdown', function(){ drag = true; }); window.addEventListener('pointerup', function(){ drag = false; });
   bar.addEventListener('input', function(){ hush(); if(au.duration) au.currentTime = au.duration * bar.value / 1000; paint(); });
-  au.addEventListener('ended', function(){ if(time === 1) later(second, 3000); else if(at + 1 < tracks.length){ if(unread(at + 1)) next(); else later(next, 4000); } else paint(); });
+  au.addEventListener('ended', function(){ if(time === 1) later(second, !secs ? 3000 : tracks.length > 1 ? 5000 : 10000); else if(at + 1 < tracks.length){ if(unread(at + 1)) next(); else later(next, 4000); } else paint(); });
   ['timeupdate', 'play', 'pause', 'loadedmetadata', 'seeked'].forEach(function(e){ au.addEventListener(e, paint); });
   /* The address of a file runs out after a while: ask for a new one, once, and carry on from the same place. */
   au.addEventListener('error', function(){ if(!au.getAttribute('src')) return; if(tried){ fail(); return; } tried = true; want = au.currentTime || 0; fetchIt(id, on()); });
