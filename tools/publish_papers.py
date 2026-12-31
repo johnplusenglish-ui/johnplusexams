@@ -38,7 +38,8 @@ def expand(ans):
     s = re.sub(r"\bwon't\b", "will not", s)
     s = re.sub(r"\bshan't\b", "shall not", s)
     s = re.sub(r"n't\b", " not", s)
-    s = re.sub(r"'(ll|ve|re|m|d|s)\b", r" \1", s)
+    s = re.sub(r"\b(it|he|she|that|there|what|who|here)'s\b", r"\1 s", s)  # manager's is one word
+    s = re.sub(r"'(ll|ve|re|m|d)\b", r" \1", s)
     return s
 
 
@@ -105,8 +106,8 @@ def validate(d, pack, name):
                 a = it.get("answer")
                 if not isinstance(a, list) or not a or not all(isinstance(x, str) and x.strip() for x in a):
                     err("%s answer must be a list of strings, main answer first" % tag)
-                elif len(a) > 2:
-                    err("%s has more than one alternative" % tag)
+                elif len(a) > 6:
+                    err("%s has more than five alternatives: the gap is too open, so reword it" % tag)
                 elif any(" " in x.strip() for x in a):
                     err("%s answers must be one word" % tag)
                 if pk == "part3":

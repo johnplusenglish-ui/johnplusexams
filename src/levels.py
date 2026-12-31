@@ -18,7 +18,7 @@ LEVELS = {
                fill="passed on", why="To <b>pass on</b> information is to give it to someone else. 'to their young' is the clue."),
         r_parts=8, r_time="1 hour 30 minutes", w_time="1 hour 30 minutes", s_time="15 minutes",
         w_what="An essay, then an email, letter, proposal, report or review", w_words="220 to 260 words each",
-        s_what="Questions, three photos to compare, a task with a partner and a discussion",
+        s_what="Questions, two photos to compare from a set of three, a task with a partner and a discussion",
         r_marks="56 questions",
         score="You need 180 on the exam's scale. From 180 to 192 is a Grade C, from 193 to 199 is a Grade B, and 200 or more is a Grade A, with a certificate that says C2. You don't have to pass every paper, because your result is an average."),
     "c2": dict(

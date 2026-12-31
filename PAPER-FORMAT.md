@@ -112,7 +112,7 @@ The publisher adds three fields itself, so leave them out or expect them to be o
 ]
 ```
 
-- `answer` is always a list: the main answer first, then at most one accepted alternative. One word each, no spaces.
+- `answer` is always a list: the main answer first, then every other word a good student could write and be right. One word each, no spaces. If there are more than two or three, reword the gap.
 - Marking ignores capitals and is otherwise exact.
 
 ### Part 3: word formation
@@ -148,7 +148,7 @@ No title and no text. The rubric and word limit are printed by the reader for th
 
 - `lead`: the first sentence. `key`: the key word in CAPITALS. `gapped`: the second sentence with one gap written as three or more underscores (`___`).
 - `answer`: the whole gap, split into the two marking halves with one `|`. Each half is worth one mark.
-- `alts`: other full answers, same `|` format. Usually empty, at most one or two.
+- `alts`: other full answers, same `|` format. List every other right answer a good student could write (audit, December 2026: short lists cost students marks).
 - The key word must appear in the answer (a contraction of it is fine: SHOULD with "shouldn't have").
 - How it marks: the student's answer gets 2 marks if it matches `answer` or an `alt` in full, and 1 mark if it starts with a first half or ends with a second half. Contractions and full forms count as the same (didn't = did not). So each half must be exactly what you would accept on its own.
 - Word count follows the exam: contractions count as the words they stand for (didn't is two), except can't, which counts as the one word cannot.
@@ -202,7 +202,7 @@ Run `--check` first; it covers the items marked (auto). Do the rest by eye.
 - [ ] (auto) Each text has `{{0}}` and each of its question gaps exactly once, in order.
 - [ ] (auto) Every part has an example; every Part 1 to 3 text has a title.
 - [ ] (auto) Part 1: options A to D, answer a letter, a `why` for every question.
-- [ ] (auto) Parts 2 and 3: answers are lists of single words, at most one alternative; Part 3 stems in capitals.
+- [ ] (auto) Parts 2 and 3: answers are lists of single words, at most five alternatives; Part 3 stems in capitals.
 - [ ] (auto) Part 4: one `___` in `gapped`, one `|` in every answer and alt, the key word in each answer, word count inside the level's limit.
 - [ ] (auto) Every question has `explain` and `tests`.
 - [ ] (auto) No em or en dashes, no `<i>` or `<em>`, no emojis anywhere.

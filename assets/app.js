@@ -251,7 +251,7 @@ function tipShow(title, lines, x, y){
   pgTip.style.top = (y - h - 12 < 8 ? y + 16 : y - h - 12) + 'px';
 }
 function tipHide(){ if(pgTip) pgTip.hidden = true; }
-var PASS = 60; /* roughly the pass level, as a percentage */
+var PASS = 60, PASSES = {b2: 60, c1: 62, c2: 63}; /* the pass level for the whole Reading and Use of English paper, from Cambridge's conversion guide (November 2023) */
 function paperHref(P){ return '/app/paper.html?id=' + encodeURIComponent(P.row.id); }
 function dayKey(d){ return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function pgSec(cls, title, sub){
@@ -262,6 +262,7 @@ function pgSec(cls, title, sub){
 
 /* The headline: average score on a 0 to 100 ruler, beside the score for each finished paper. */
 function pgTop(S, fin, sc){
+  PASS = PASSES[S.pack] || 60;
   var top = el('div', 'pg-top'), l = el('div', 'pg-score'), avg = S.max ? pct(S.score, S.max) : null;
   l.appendChild(el('span', 'pg-lab', 'Average score'));
   var big = el('p', 'pg-big');
@@ -271,8 +272,8 @@ function pgTop(S, fin, sc){
   var r = el('div', 'pg-ruler'); r.setAttribute('aria-hidden', 'true');
   var pass = el('i', 'pass'); pass.style.left = PASS + '%'; r.appendChild(pass);
   if(avg != null){ var me = el('i', 'me'); me.style.left = avg + '%'; r.appendChild(me); }
-  [['0', 0], ['Pass ' + PASS, PASS], ['100', 100]].forEach(function(x){ var s = el('span', x[1] === 0 ? 'a' : x[1] === 100 ? 'z' : null, x[0]); s.style.left = x[1] + '%'; r.appendChild(s); });
-  l.appendChild(r);
+  [['0', 0], ['About a pass: ' + PASS, PASS], ['100', 100]].forEach(function(x){ var s = el('span', x[1] === 0 ? 'a' : x[1] === 100 ? 'z' : null, x[0]); s.style.left = x[1] + '%'; r.appendChild(s); });
+  l.appendChild(r); l.appendChild(el('p', 'pg-note', 'For Reading and Use of English only. Your exam result is an average of five scores.'));
   var dl = el('p', 'pg-delta'), h = Math.min(5, Math.floor(sc.length / 2));
   if(h >= 1){
     var sum = function(a){ return a.reduce(function(x, y){ return x + y; }, 0); };
@@ -341,13 +342,13 @@ function pgSpark(vals){
   return s;
 }
 function pgParts(S){
-  var c = pgSec('pg-parts', 'Score by part', 'The mark on each bar is ' + PASS + '%, roughly the pass level');
+  var c = pgSec('pg-parts', 'Score by part', 'Your best marks so far');
   S.keys.forEach(function(pk, j){
     var x = S.parts[pk], row = el('div', 'pg-part'), lab = el('div', 'pg-plab'), v = pct(x.score, x.max);
     lab.appendChild(el('b', null, 'Part ' + (j + 1))); lab.appendChild(el('span', null, partName(S.pack, pk)));
     if(S.weak === pk) lab.appendChild(el('span', 'chip some', 'Work on this first'));
     row.appendChild(lab);
-    var tr = el('div', 'pg-track'), f = el('i'); f.style.width = (x.n ? Math.max(v, 1) : 0) + '%'; tr.appendChild(f); tr.appendChild(el('u')); row.appendChild(tr);
+    var tr = el('div', 'pg-track'), f = el('i'); f.style.width = (x.n ? Math.max(v, 1) : 0) + '%'; tr.appendChild(f); row.appendChild(tr);
     row.appendChild(pgSpark(S.papers.filter(function(P){ return P.parts[pk]; }).map(function(P){ return pct(P.parts[pk].score, P.parts[pk].max); })));
     var pv = el('div', 'pg-pval');
     if(x.n){ pv.appendChild(el('b', 'num', v + '%')); pv.appendChild(el('span', 'num', x.score + ' of ' + x.max)); } else pv.appendChild(el('span', null, 'Not tried'));
@@ -1263,7 +1264,7 @@ function modelView(m, label){
   var body = el('div', 'wanswer'); paras(body, m.text, m.notes); box.appendChild(body);
   box.appendChild(el('p', 'muted small', (m.words || countWords(m.text.replace(/^# /gm, ''))) + ' words'));
   if(m.notes && m.notes.length){
-    box.appendChild(el('h4', null, 'The examiner\'s notes'));
+    box.appendChild(el('h4', null, 'Notes on this answer'));
     var ol = el('ol', 'wnotelist');
     m.notes.forEach(function(n){
       var li = el('li'); li.appendChild(el('q', null, n.quote)); rich(li.appendChild(el('span', null)), ' ' + n.comment);
@@ -1551,6 +1552,7 @@ var SPARTNAME = {
   c1: {part1: 'Interview', part2: 'Long turn', part3: 'Collaborative task', part4: 'Discussion'},
   c2: {part1: 'Interview', part2: 'Collaborative task', part3: 'Long turn and discussion'}
 };
+var STIME = {b2: [2, 4, 4, 4], c1: [2, 4, 4, 5], c2: [2, 4, 10]}; /* minutes for a pair, from the September 2026 handbooks */
 /* Every screen of a test, in exam order. The examiner's lines are the site's own wording. */
 function sSteps(D, pack){
   var S = [], c2 = pack === 'c2';
@@ -1570,7 +1572,7 @@ function sSteps(D, pack){
         hint: 'In the exam this question goes to the other candidate. On your own, answer it in about 30 seconds.'});
     });
     var p3 = D.part3;
-    add({part: 'part3', ex: 'Now I\'d like you to talk about something together for about two minutes. ' + p3.lead + ' and a question for you to discuss. Talk to each other about ' + stop(p3.talk_about), sheet: p3, secs: 120});
+    add({part: 'part3', ex: 'Now I\'d like you to talk about something together for about two minutes. ' + p3.lead + ' and a question for you to discuss. First you have some time to look at the task. Now, talk to each other about ' + stop(p3.talk_about), sheet: p3, secs: 120});
     add({part: 'part3', ex: 'Now you have about a minute to decide ' + stop(p3.decision), sheet: p3, secs: 60});
     add({part: 'part4', ex: 'Now some questions on the same subject.', hint: 'Give a full answer to each one: your view, a reason and an example. With a partner, react to what they say too.'});
     (D.part4.questions || []).forEach(function(q){ add({part: 'part4', ex: qText(q), big: true, secs: 60}); });
@@ -1581,8 +1583,8 @@ function sSteps(D, pack){
     add({part: 'part2', ex: 'Now look at all the pictures. I\'d like you to imagine that ' + stop(P.imagine) + ' Talk together about ' + stop(P.talk) + ' Then ' + stop(P.then) + ' You have about three minutes to talk about this.', photos: all, secs: 180});
     (D.part3.cards || []).forEach(function(c, i){
       var extra = i === 2;
-      add({part: 'part3', label: 'Card ' + (i + 1), extra: extra, ex: 'Now you\'re going to talk on your own for about two minutes. Here\'s a card with a question on it, and some ideas you can use if you like. You can start when you\'re ready.', card: c, secs: 120});
-      add({part: 'part3', label: 'Card ' + (i + 1) + ', the other candidate', extra: extra, ex: cap(c.partner[0]), more: c.partner.slice(1).map(cap).concat(c.both ? ['And for you both: ' + c.both] : []), big: true, secs: 60,
+      add({part: 'part3', label: 'Card ' + (i + 1), extra: extra, ex: (i ? '' : 'Each of you is going to talk on your own for about two minutes. Listen carefully to your partner, because you\'ll be asked about it afterwards. ') + 'Here\'s a card with a question on it, and some ideas you can use if you like. You can start when you\'re ready.', card: c, secs: 120});
+      add({part: 'part3', label: 'Card ' + (i + 1) + ', the other candidate is asked one of these', extra: extra, ex: cap(c.partner[0]), more: c.partner.slice(1).map(cap).concat(c.both ? ['Then, to the person who gave the talk: ' + c.both] : []), big: true, secs: 60,
         hint: 'In the exam the examiner asks the other candidate one of these, then both of you. On your own, answer one or two.'});
     });
     add({part: 'part3', ex: 'Now, to finish, some questions for you both on the same subject.', hint: 'Give a full answer to each one: your view, a reason and an example.'});
@@ -1789,7 +1791,7 @@ function speakingPage(user){
     function badges(){ parts.forEach(function(p, i){ F.badge(p, seen[i + 1] ? 'Seen' : '', 'marked', seen[i + 1] ? 'model answers seen' : ''); if(!seen[i + 1]) F.badge(p, '', '', ''); }); }
     function show(p, stage, foot, open){
       var n = parts.indexOf(p) + 1, x = built[p];
-      if(!x){ x = built[p] = {q: el('div', 'xin'), a: el('div', 'xin')}; x.q.appendChild(el('h1', 'xpart', 'Part ' + n)); x.q.appendChild(el('p', 'xkind', SPARTNAME[pack][p])); x.q.appendChild(sPartBody(steps, p, urls, false)); x.a.appendChild(el('h2', 'xpart', 'Model answers')); x.a.appendChild(sAnswers(D, pack, p)); if(FREE && p === parts[parts.length - 1]){ var fb = el('p', 'freeend', 'That\'s the end of the free test. The ' + PACKS[pack].level + ' pack has 10 more. '), fa = el('a', null, 'See the price'); fa.href = '/pricing/'; fb.appendChild(fa); x.a.appendChild(fb); } }
+      if(!x){ x = built[p] = {q: el('div', 'xin'), a: el('div', 'xin')}; x.q.appendChild(el('h1', 'xpart', 'Part ' + n)); x.q.appendChild(el('p', 'xkind', SPARTNAME[pack][p] + ' \u00b7 ' + STIME[pack][n - 1] + ' minutes')); x.q.appendChild(sPartBody(steps, p, urls, false)); x.a.appendChild(el('h2', 'xpart', 'Model answers')); x.a.appendChild(sAnswers(D, pack, p)); if(FREE && p === parts[parts.length - 1]){ var fb = el('p', 'freeend', 'That\'s the end of the free test. The ' + PACKS[pack].level + ' pack has 10 more. '), fa = el('a', null, 'See the price'); fa.href = '/pricing/'; fb.appendChild(fa); x.a.appendChild(fb); } }
       stage.className = 'xstage'; stage.textContent = ''; delete stage.dataset.pane;
       if(open){ var P = Exam.Panes(stage, ['Questions', 'Model answers']); P.text.appendChild(x.q); P.qs.appendChild(x.a); P.show(1); }
       else { var pg = el('div', 'xpage'); stage.classList.add('one'); pg.appendChild(x.q); stage.appendChild(pg); }

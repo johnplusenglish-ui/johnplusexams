@@ -20,7 +20,7 @@ function Clock(minutes, key){
   b.appendChild(t); b.appendChild(l);
   function paint(){
     var a = Math.abs(left), m = Math.floor(a / 60) + ':' + ('0' + a % 60).slice(-2), fresh = left === minutes * 60;
-    t.textContent = left < 0 ? '+' + m : m; l.textContent = run ? 'Pause' : fresh ? 'Start timer' : 'Carry on'; b.classList.toggle('over', left < 0);
+    t.textContent = left < 0 ? '+' + m : m; l.textContent = left <= 0 ? 'Time\'s up' : run ? 'Pause' : fresh ? 'Start timer' : 'Carry on'; b.classList.toggle('over', left < 0);
     b.setAttribute('aria-label', (run ? 'Pause the timer' : fresh ? 'Start the timer' : 'Carry on with the timer') + ', ' + (left < 0 ? Math.ceil(a / 60) + ' minutes over' : Math.ceil(a / 60) + ' minutes left'));
   }
   function keep(){ try{ localStorage.setItem(key, String(left)); }catch(e){} }
@@ -381,12 +381,29 @@ function Player(link){
 }
 /* What a student types is compared without capitals, full stops or a leading a, an or the. */
 function plain(s){ return String(s || '').toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[.,!?;:"]/g, ' ').replace(/-/g, ' ').replace(/\s+/g, ' ').trim().replace(/^(a|an|the) (?=\S)/, ''); }
+/* A small spelling slip: one letter missing, added or swapped with its neighbour, or one wrong vowel, in a word of six letters
+   or more. Never the first letter, a number, or a final s, which would be a different word. */
+function nearly(a, g){
+  var x = a.split(' '), y = g.split(' '), slips = 0; if(x.length !== y.length) return false;
+  for(var i = 0; i < x.length; i++){ if(x[i] === y[i]) continue; if(!slipped(x[i], y[i])) return false; slips++; }
+  return slips === 1;
+}
+function slipped(a, g){
+  if(a.length < 6 || a[0] !== g[0] || /\d/.test(a + g) || a + 's' === g || g + 's' === a || Math.abs(a.length - g.length) > 1) return false;
+  var i = 0; while(i < a.length && a[i] === g[i]) i++;
+  var p = a.slice(i), q = g.slice(i), V = /[aeiou]/;
+  if(p.slice(1) === q || p === q.slice(1)) return true;
+  if(p[0] === q[1] && p[1] === q[0] && p.slice(2) === q.slice(2)) return true;
+  return p.slice(1) === q.slice(1) && V.test(p[0]) && V.test(q[0]);
+}
 function listening(o){
   var D = o.data, st = o.state, keys = ['part1', 'part2', 'part3', 'part4'].filter(function(k){ return D[k]; }), P = Player(o.sound), now = null;
   var F = Frame({back: o.back, backLabel: o.backLabel, name: o.name, level: o.level, finish: o.finish, moved: o.moved, show: show, parts: keys.map(function(k){ return {key: k, label: k.slice(4), total: D[k].items.length}; })});
   F.app.insertBefore(P.el, F.stage); F.app.classList.add('xl-' + o.pack);
   F.whole = function(){ var s = 0, m = 0; if(!keys.every(function(k){ return st.done[k]; })) return ''; keys.forEach(function(k){ s += st.done[k].score; m += st.done[k].max; }); return 'Whole paper: ' + s + ' out of ' + m + '.'; };
-  function right(it){ var g = st.a[it.q]; return Array.isArray(it.answer) ? !!plain(g) && it.answer.some(function(a){ return plain(a) === plain(g); }) : g === it.answer; }
+  function right(it){ var g = st.a[it.q]; return Array.isArray(it.answer) ? !!plain(g) && (it.answer.some(function(a){ return plain(a) === plain(g); }) || !!slip(it)) : g === it.answer; }
+  /* B2 First doesn't take a mark off for a small spelling slip in Listening Part 2 (handbook, September 2026). C1 and C2 do. */
+  function slip(it){ var g = plain(st.a[it.q]); if(o.pack !== 'b2' || !Array.isArray(it.answer) || !g || it.answer.some(function(a){ return plain(a) === g; })) return ''; return it.answer.filter(function(a){ return nearly(plain(a), g); })[0] || ''; }
   function has(it){ return !!String(st.a[it.q] || '').trim(); }
   function done(k){ return D[k].items.filter(has).length; }
   keys.forEach(function(k){ F.count(k, done(k), st.done[k]); });
@@ -403,7 +420,8 @@ function listening(o){
     function go(q){ cur = q; ft.sync(q); if(V) V.show(1); into(scr, box[q], res ? 'top' : ''); if(res) return; if(pickBox) pickBox(q); var i = box[q].querySelector('.lin1'); if(i) i.focus({preventScroll: true}); }
     function verdict(it, at, before){
       var g = String(st.a[it.q] || '').trim(), ok = right(it), d = el('div', 'xfb ' + (ok ? 'ok' : 'bad')), t = el('p', 'xv'), gap = Array.isArray(it.answer), ans = gap ? it.answer[0] : it.answer; if(before) t.appendChild(document.createTextNode(before));
-      t.appendChild(el('b', null, ok ? 'Correct. ' : g ? 'Not quite. ' : 'Not answered. ')); if(!ok){ t.appendChild(document.createTextNode((g ? (gap ? 'You wrote ' : 'You chose ') + g + '. ' : '') + 'The answer is ')); t.appendChild(el('b', 'lans', ans)); t.appendChild(document.createTextNode('.')); }
+      var sl = ok && gap ? slip(it) : ''; t.appendChild(el('b', null, ok ? 'Correct. ' : g ? 'Not quite. ' : 'Not answered. ')); if(!ok){ t.appendChild(document.createTextNode((g ? (gap ? 'You wrote ' : 'You chose ') + g + '. ' : '') + 'The answer is ')); t.appendChild(el('b', 'lans', ans)); t.appendChild(document.createTextNode('.')); }
+      if(sl) t.appendChild(document.createTextNode('Check the spelling: ' + sl + '. A small slip like this doesn\'t usually lose the mark here.'));
       d.appendChild(t); d.appendChild(rich(el('p'), it.explain));
       var s = btn('xsee', 'Show me in the script'); s.addEventListener('click', function(){ var m = A.querySelector('[data-ev="' + it.q + '"]'); if(!m) return; V.show(0); requestAnimationFrame(function(){ into(V.text, m); m.classList.remove('flash'); void m.offsetWidth; m.classList.add('flash'); }); }); d.appendChild(s); at.appendChild(d);
     }
