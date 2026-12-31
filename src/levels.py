@@ -5,8 +5,8 @@ SHARED_DESC = "10 full {name} practice tests with instant marking and an explana
 LEVELS = {
     "b2": dict(
         name="B2 First", path="b2-first/index.html", guide="b2-first-guide.pdf", pages=12,
-        q=dict(n=4, before="Being frightened with friends also seems to", after="people closer.", options=["take", "bring", "carry", "send"], answer="B",
-               fill="bring", why="To <b>bring people closer</b> is to make their friendship stronger. 'closer' is the clue."),
+        q=dict(n=8, before="When the last song is over, the audience are", after="to a bowl of hot soup, made from the vegetables that weren't used.", options=["offered", "given", "presented", "treated"], answer="D",
+               fill="treated", why="To <b>treat someone to</b> something nice is to give it to them as a present. 'to a bowl' is the clue."),
         r_parts=7, r_time="1 hour 15 minutes", w_time="1 hour 20 minutes", s_time="14 minutes",
         w_what="An essay, then an article, email, letter, report or review", w_words="140 to 190 words each",
         s_what="Questions, two photos to compare, a task with a partner and a discussion",
