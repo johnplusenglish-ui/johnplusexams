@@ -815,7 +815,7 @@ function reader(user){
       });
       DB.saveMarks(id, rows);
     });
-    var s = document.createElement('script'); s.src = '/assets/paper-engine.js?v=b0f24088'; s.onload = function(){
+    var s = document.createElement('script'); s.src = '/assets/paper-engine.js?v=ef7b7590'; s.onload = function(){
       if(!window.Exam) return;
       var lv = (pk.name || '').split(' \u00b7 ')[0], o = {id: id, back: backTo(packOf(id), 'uoe'), backLabel: BACKLABEL, name: FREE ? 'Free test' : x ? 'Test ' + numOf(id) : (data.tests[0] && data.tests[0].name) || 'Paper', level: lv + (x ? ' Reading and Use of English' : ' Use of English')};
       if(!x && !by){ Exam.uoe(o); return; }
@@ -883,7 +883,7 @@ function reviewPaper(id, data, notes, index){
   if(done) end.appendChild(el('p', 'st', 'You have already marked this paper as checked.'));
   var paper = $('paper'); paper.parentNode.insertBefore(end, paper.nextSibling);
   count();
-  var s = document.createElement('script'); s.src = '/assets/paper-engine.js?v=b0f24088'; document.body.appendChild(s);
+  var s = document.createElement('script'); s.src = '/assets/paper-engine.js?v=ef7b7590'; document.body.appendChild(s);
 }
 
 function reviewPage(user){
@@ -952,12 +952,19 @@ function reviewPage(user){
 /* ---------- My Mistakes ---------- */
 var CONTR = [[/\bcan't\b/g, 'cannot'], [/\bwon't\b/g, 'will not'], [/n't\b/g, ' not'], [/'ll\b/g, ' will'], [/'ve\b/g, ' have'], [/'re\b/g, ' are'], [/'m\b/g, ' am']];
 function norm(s){ s = String(s || '').toLowerCase().replace(/[‘’]/g, "'").replace(/\|/g, ' '); CONTR.forEach(function(c){ s = s.replace(c[0], c[1]); }); return s.replace(/[.,!?;:]/g, ' ').replace(/\s+/g, ' ').trim(); }
-/* 'd is had or would, and only the sentence says which, so both are tried and the better mark counts. */
+/* 'd is had or would and 's is is or has (or belongs to somebody: Sam's fault), and only the sentence says which.
+   So every reading is tried and the best mark counts. */
 function dForms(s){
+  var out = [''], n = 0, at = 0, re = /'(d|s)\b/gi, m;
   s = String(s || '').replace(/[‘’]/g, "'");
-  var n = Math.min((s.match(/'d\b/gi) || []).length, 3), out = [];
-  for(var m = 0; m < (1 << n); m++){ var k = 0; out.push(s.replace(/'d\b/gi, function(x){ var w = k < n ? ((m >> k) & 1 ? ' would' : ' had') : ' had'; k++; return w; })); }
-  return out;
+  while((m = re.exec(s))){
+    var had = m[1].toLowerCase() === 'd', word = (/([a-z]*)$/i.exec(s.slice(0, m.index)) || [])[1].toLowerCase();
+    var ways = had ? [' had', ' would'] : word === 'let' ? ["'s", ' us'] : !word || /^(it|that|there|he|she|what|who|here|where|how)$/.test(word) ? [' is', ' has'] : ["'s", ' is', ' has'];
+    if(++n > 4) ways = ways.slice(0, 1);
+    var piece = s.slice(at, m.index), next = []; at = m.index + m[0].length;
+    out.forEach(function(o){ ways.forEach(function(w){ next.push(o + piece + w); }); }); out = next;
+  }
+  return out.map(function(o){ return o + s.slice(at); });
 }
 function same(a, v){ var A = dForms(a).map(norm); return dForms(v).some(function(x){ return A.indexOf(norm(x)) >= 0; }); }
 function accepted(pk, it){

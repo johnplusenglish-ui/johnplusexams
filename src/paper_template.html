@@ -264,7 +264,7 @@ main{max-width:var(--wide);margin:0 auto;padding:1.375rem 1rem 3.75rem}
     <button class="btn" id="print" type="button">Print this test</button>
     <span class="score" id="score" role="status" aria-live="polite"></span>
   </div>
-  <p class="note">Parts 1 to 3 give one mark per question. Part 4 gives two marks per question, one for each half of the answer, and contractions count as two words. Spelling must be correct in Parts 2 to 4. If you wrote something different that is also correct, the key may simply be missing it.</p>
+  <p class="note">Parts 1 to 3 give one mark per question. Part 4 gives two marks per question, one for each half of the answer. An answer without the word given, or over the word limit, gets no marks. Contractions count as two words. Spelling must be correct in Parts 2 to 4. If you wrote something different that is also correct, the key may simply be missing it.</p>
 
   <article class="sheet keysheet" id="keysheet" hidden aria-label="Answer key"></article>
   <div class="endbrand" id="endbrand"></div>
@@ -275,7 +275,7 @@ var DATA = __DATA__;
 var GAPRE = /\{\{(\d+)\}\}/g, KGAP = /_{3,}/;
 var NAMES = {part1:'Part 1', part2:'Part 2', part3:'Part 3', part4:'Part 4'};
 /* The level comes from the paper data ("B2", "C1" or "C2"); a paper without one is C1. */
-var LEVELS = {B2:{name:'B2 First', k4:'two and five'}, C1:{name:'C1 Advanced', k4:'three and six'}, C2:{name:'C2 Proficiency', k4:'three and eight'}};
+var LEVELS = {B2:{name:'B2 First', k4:'two and five', most:5}, C1:{name:'C1 Advanced', k4:'three and six', most:6}, C2:{name:'C2 Proficiency', k4:'three and eight', most:8}};
 var LV = LEVELS[String(DATA.level || 'C1').toUpperCase()] || LEVELS.C1;
 /* "For questions 1 to 8": the numbers come from the part's own items. */
 function qrange(p, a, b){ var q = (p && p.items || []).map(function(it){ return it.q; }); return q.length ? q[0] + ' to ' + q[q.length - 1] : a + ' to ' + b; }
@@ -300,59 +300,54 @@ function parts(t){ return ['part1','part2','part3','part4'].filter(function(p){ 
 function low(s){ return (s || '').toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim(); }
 function norm(s){
   s = low(s).replace(/\bcan't\b/g, 'cannot').replace(/\bwon't\b/g, 'will not').replace(/\bshan't\b/g, 'shall not')
-       .replace(/n't\b/g, ' not').replace(/'m\b/g, ' am').replace(/'re\b/g, ' are').replace(/'ve\b/g, ' have').replace(/'ll\b/g, ' will')
-       .replace(/\b(it|that|there|he|she|what|who|here)'s\b/g, '$1 is');
+       .replace(/n't\b/g, ' not').replace(/'m\b/g, ' am').replace(/'re\b/g, ' are').replace(/'ve\b/g, ' have').replace(/'ll\b/g, ' will');
   return s.replace(/[.,;:!?"|]/g, ' ').replace(/\bcan not\b/g, 'cannot').replace(/\s+/g, ' ').trim();
 }
 function markWord(it, text){ var c = low(text); if(!c) return 0; return list(it.answer).some(function(a){ return low(a) === c; }) ? 1 : 0; }
-/* 'd is had or would, and only the sentence says which, so both are tried and the better mark counts. */
+/* 'd is had or would and 's is is or has (or belongs to somebody: Sam's fault), and only the sentence says which.
+   So every reading is tried and the best mark counts. */
 function dForms(s){
+  var out = [''], n = 0, at = 0, re = /'(d|s)\b/gi, m;
   s = String(s || '').replace(/[‘’]/g, "'");
-  var n = Math.min((s.match(/'d\b/gi) || []).length, 3), out = [];
-  for(var m = 0; m < (1 << n); m++){ var k = 0; out.push(s.replace(/'d\b/gi, function(x){ var w = k < n ? ((m >> k) & 1 ? ' would' : ' had') : ' had'; k++; return w; })); }
-  return out;
-}
-function markK(it, text){
-  var best = 0;
-  dForms(text).forEach(function(t){ best = Math.max(best, markK1(it, t)); });
-  return best;
-}
-function markK1(it, text){
-  var c = norm(text); if(!c) return 0;
-  var acc = [], best = 0;
-  [it.answer].concat(it.alts || []).forEach(function(x){ acc = acc.concat(dForms(x)); });
-  for(var i = 0; i < acc.length; i++){
-    if(c === norm(acc[i])) return 2;
-    var h = acc[i].split('|');
-    if(h.length === 2){
-      var a = norm(h[0]), b = norm(h[1]);
-      if((c + ' ').indexOf(a + ' ') === 0 || (c.length >= b.length && (' ' + c).slice(-(b.length + 1)) === ' ' + b)) best = 1;
-    }
+  while((m = re.exec(s))){
+    var had = m[1].toLowerCase() === 'd', word = (/([a-z]*)$/i.exec(s.slice(0, m.index)) || [])[1].toLowerCase();
+    var ways = had ? [' had', ' would'] : word === 'let' ? ["'s", ' us'] : !word || /^(it|that|there|he|she|what|who|here|where|how)$/.test(word) ? [' is', ' has'] : ["'s", ' is', ' has'];
+    if(++n > 4) ways = ways.slice(0, 1);
+    var piece = s.slice(at, m.index), next = []; at = m.index + m[0].length;
+    out.forEach(function(o){ ways.forEach(function(w){ next.push(o + piece + w); }); }); out = next;
   }
-  return best;
+  return out.map(function(o){ return o + s.slice(at); });
 }
-/* Which half of a Part 4 answer earned its mark. Each answer has two halves, split by the bar in the key,
-   and each half is worth 1 mark. Returns the marks, the two halves of the accepted answer that came closest,
-   and whether each half was right. */
+/* Part 4. Each answer has two halves, split by the bar in the key, and each half is worth 1 mark. As in the exam, an answer
+   gets nothing if the key word is missing or changed, or if it's over the word limit. A short answer can still earn a half. A contraction counts as two words.
+   Returns the marks, the two halves of the accepted answer that came closest, whether each half was right and,
+   when a rule was broken, why. */
+var KWORDS = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
+function brokenK(it, text){
+  var forms = dForms(text).map(norm).filter(Boolean); if(!forms.length) return '';
+  var key = norm(it.key), lens = forms.map(function(f){ return f.split(' ').length; }), least = Math.min.apply(null, lens);
+  if(key && !forms.some(function(f){ return (' ' + f + ' ').indexOf(' ' + key + ' ') >= 0; })) return 'No marks, because the word given (' + it.key + ') is missing or has been changed.';
+  if(key && forms.every(function(f){ return f === key; })) return 'No marks, because this is only the word given.';
+  if(least > LV.most) return 'No marks, because this is ' + (KWORDS[least] || least) + ' words' + (/'/.test(low(text)) ? ', counting a short form as two' : '') + '. Use between ' + LV.k4 + '.';
+  return '';
+}
 function detailK(it, text){
-  var acc = [], best = null;
-  [it.answer].concat(it.alts || []).forEach(function(x){ acc.push(x); });
-  dForms(text).forEach(function(t){
-    var c = norm(t);
-    acc.forEach(function(x){
-      var h = x.split('|'); if(h.length !== 2) return;
-      dForms(x).forEach(function(f){
-        var hf = f.split('|'); if(hf.length !== 2) return;
-        var a = norm(hf[0]), b = norm(hf[1]);
-        var full = !!c && c === norm(f);
-        var one = full || (!!c && (c + ' ').indexOf(a + ' ') === 0), two = full || (!!c && c.length >= b.length && (' ' + c).slice(-(b.length + 1)) === ' ' + b);
+  var best = null, why = brokenK(it, text), mine = dForms(text).map(norm);
+  [it.answer].concat(it.alts || []).forEach(function(x){
+    var h = x.split('|'); if(h.length !== 2) h = [x, ''];
+    dForms(x).forEach(function(f){
+      var hf = f.split('|'), a = norm(hf[0]), b = norm(hf[1] || ''), whole = norm(f);
+      mine.forEach(function(c){
+        var full = !!c && c === whole, open = !!c && !why && !!b;
+        var one = full || (open && (c + ' ').indexOf(a + ' ') === 0), two = full || (open && c.length >= b.length && (' ' + c).slice(-(b.length + 1)) === ' ' + b);
         var m = full ? 2 : (one || two ? 1 : 0);
-        if(!best || m > best.m) best = {m: m, a: h[0].trim(), b: h[1].trim(), one: one, two: two && (full || !one)};
+        if(!best || m > best.m) best = {m: m, a: h[0].trim(), b: h[1].trim(), one: one, two: two && (full || !one), why: full ? '' : why};
       });
     });
   });
   return best;
 }
+function markK(it, text){ var d = detailK(it, text); return d ? d.m : 0; }
 /* The answer with its bar, each half coloured by whether it earned its mark, then the same in words. */
 function halvesK(d){
   var w = el('span', 'hk');
@@ -360,6 +355,7 @@ function halvesK(d){
   return w;
 }
 function halvesWords(d){
+  if(d.why) return d.why;
   if(d.m === 2) return '1 mark for each half.';
   if(d.m === 1) return d.one ? '1 mark for the first half, none for the second.' : 'None for the first half, 1 mark for the second.';
   return 'Each half is worth 1 mark.';
