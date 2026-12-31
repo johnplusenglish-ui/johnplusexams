@@ -521,7 +521,7 @@ function pdfPicker(S){
 /* My papers shows one level and one section at a time. The address keeps both (#c1-writing), so the back
    link on a paper returns to the same place. */
 /* The extra Use of English papers have no tab: a line under the tests opens them (#c1-extra). */
-var SECS = [['tests', 'Full tests'], ['parts', 'By part'], ['progress', 'Progress'], ['downloads', 'Print']];
+var SECS = [['tests', 'Full tests'], ['parts', 'By part'], ['progress', 'Progress'], ['downloads', 'Files']];
 function secHead(title, side){
   var h = el('div', 'sheet-head'); h.style.borderColor = 'var(--ink)'; h.appendChild(el('h2', null, title)); if(side) h.appendChild(el('span', 'lv', side)); return h;
 }
@@ -675,7 +675,7 @@ function levelSections(S, attempts, wlist, states, slist, rlist, bp, llist){
     }
     if(hasPdf(rlist)) box.appendChild(pdfList('Reading', 'reading paper', rlist, [['pdf_student', 'Paper'], ['pdf_teacher', 'Answers and explanations']]));
     if(hasPdf(wlist)) box.appendChild(pdfList('Writing', 'writing paper', wlist, [['pdf_student', 'Paper'], ['pdf_teacher', 'Models and comments']]));
-    if(hasPdf(llist)) box.appendChild(pdfList('Listening', 'listening paper', llist, [['pdf_student', 'Paper'], ['pdf_teacher', 'Script and answers']]));
+    if(hasPdf(llist)) box.appendChild(recordings(pack, pdfList('Listening', 'listening paper', llist, [['pdf_student', 'Paper'], ['pdf_teacher', 'Script and answers']]), llist));
     if(hasPdf(slist)) box.appendChild(pdfList('Speaking', 'speaking test', slist, [['pdf_student', 'Candidate paper'], ['pdf_teacher', 'Examiner\'s script and models']]));
     return box;
   };
@@ -700,6 +700,18 @@ function pdfList(title, noun, list, kinds){
   });
   sec.appendChild(ul); return sec;
 }
+/* Listening: a third button on each row, for the whole test as one MP3. */
+function recordings(pack, sec, list){
+  var ul = sec.querySelector('.picklist'), rows = ul.children, n = 0; sec.classList.add('three'); sec.insertBefore(el('p', 'muted small', RECNOTE), ul);
+  list.forEach(function(p, i){
+    if(!p.pdf_student && !p.pdf_teacher) return;
+    var b = el('button', 'btn small recbtn', 'Recording'); b.type = 'button'; b.setAttribute('aria-label', 'Recording for listening paper ' + (i + 1)); b.setAttribute('aria-live', 'polite'); rows[n++].querySelector('.pdfbtns').appendChild(b);
+    b.addEventListener('click', function first(){ b.removeEventListener('click', first); recorder().then(function(){ b.removeAttribute('aria-label'); Recording.wire(b, {pack: pack, name: pack.toUpperCase() + ' Listening Test ' + numOf(p.id), paper: function(){ return DB.paper(p.id); }, link: DB.sound}); b.click(); }, function(){ b.addEventListener('click', first); alertMsg('The recording could not be downloaded. Try again in a moment.'); }); });
+  });
+  return sec;
+}
+var RECNOTE = 'The recording is the whole test in one MP3, 30 to 40 minutes long, with time to read before each part. One tone means a new recording. Two tones mean you\u2019ll hear it again.', recjs = null;
+function recorder(){ return recjs = recjs || new Promise(function(ok, no){ var s = document.createElement('script'); s.src = '/assets/recording.js?v=f6553f84'; s.onload = ok; s.onerror = function(){ recjs = null; no(); }; document.head.appendChild(s); }); }
 /* Back from a paper: to its test, or to the extra papers. The full tests are the ones with a reading paper, 1 to 10 today. */
 function backTo(pack){ if(FREE) return '/free/#' + pack; var id = qs('id') || ''; if(qs('by') === 'part' && id) return '/app/#' + pack + '-part' + byPart([], id).k; return '/app/#' + pack + '-' + (id && (kindOf(id) !== 'uoe' || numOf(id) <= 10) ? 'test' + numOf(id) : 'extra'); }
 var homeHash = null;

@@ -176,6 +176,9 @@ def build_reader():
     js = open(ap, encoding="utf-8").read()
     js2 = re.sub(r"/assets/paper-engine\.js(\?v=\w+)?'", "/assets/paper-engine.js?v=%s'" % ver, js)
     assert "paper-engine.js?v=" in js2, "engine URL not found in app.js"
+    rec = hashlib.md5(open(os.path.join(ROOT, "assets/recording.js"), "rb").read()).hexdigest()[:8]
+    js2 = re.sub(r"/assets/recording\.js(\?v=\w+)?'", "/assets/recording.js?v=%s'" % rec, js2)
+    assert "recording.js?v=" in js2, "recording URL not found in app.js"
     if js2 != js:
         open(ap, "w", encoding="utf-8").write(js2)
     page = t[:i] + ('<script src="%s"></script>\n<script src="/assets/config.js"></script>\n<script src="/assets/app.js"></script>\n' % SUPABASE_JS) + t[j + len("</script>"):]
@@ -218,7 +221,7 @@ def stamp():
     """Stamp site.css and app.js with a version in every built page, so a change reaches visitors at once
     and a page never pairs new code with old styles."""
     ver = {}
-    for a in ("site.css", "app.js", "exam.css", "exam.js", "config.js", "nav.js"):
+    for a in ("site.css", "app.js", "exam.css", "exam.js", "config.js", "nav.js", "recording.js"):
         ver[a] = hashlib.md5(open(os.path.join(ROOT, "assets", a), "rb").read()).hexdigest()[:8]
     pages = glob.glob(os.path.join(ROOT, "*.html")) + glob.glob(os.path.join(ROOT, "*", "*.html")) + glob.glob(os.path.join(ROOT, "*", "*", "*.html"))
     n = 0
