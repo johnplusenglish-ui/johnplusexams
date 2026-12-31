@@ -199,7 +199,7 @@ def build_free():
     tools/publish_free.py. The pages set JPX_FREE, so app.js asks for no sign-in and saves only in this browser."""
     paper = open(os.path.join(ROOT, "app/paper.html"), encoding="utf-8").read()
     for pack, level in (("b2", "B2 First"), ("c1", "C1 Advanced"), ("c2", "C2 Proficiency")):
-        for kind, name, pid in (("use-of-english", "Reading and Use of English", "00"), ("writing", "Writing", "w00"), ("speaking", "Speaking", "s00")):
+        for kind, name, pid in (("use-of-english", "Reading and Use of English", "00"), ("writing", "Writing", "w00"), ("listening", "Listening", "l00"), ("speaking", "Speaking", "s00")):
             page = paper if kind == "use-of-english" else open(os.path.join(ROOT, "app/%s.html" % kind), encoding="utf-8").read()
             page = page.replace(CONNECT, "").replace('<script src="%s"></script>\n' % SUPABASE_JS, "<script>window.JPX_FREE = '%s-%s';</script>\n" % (pack, pid))
             assert "JPX_FREE" in page and "supabase-js" not in page
@@ -211,7 +211,7 @@ def build_free():
     open(os.path.join(ROOT, "sample/c1-use-of-english.html"), "w", encoding="utf-8").write(
         '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Free C1 test · johnplusexams</title>'
         '<link rel="canonical" href="%s/free/"><meta http-equiv="refresh" content="0;url=/free/#c1"></head><body><p><a href="/free/#c1">Go to the free C1 test</a></p></body></html>\n' % SITE)
-    print("built 9 free pages")
+    print("built 12 free pages")
 
 
 def stamp():

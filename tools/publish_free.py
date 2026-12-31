@@ -4,13 +4,14 @@
     python3 tools/publish_free.py --src ~/Documents/johnplusexams-private/free [--check]
 
 The free tests are public on purpose: one full test for each level, written only for this, and checked by the same rules as the
-paid papers. Reads free-<pack>-uoe.json, -reading.json, -writing.json and -speaking.json, and the photos in free-<pack>-photos/.
+paid papers. Reads free-<pack>-uoe.json, -reading.json, -writing.json, -speaking.json and -listening.json, the photos in
+free-<pack>-photos/ and the recordings in free-<pack>-sound/.
 C1 Use of English is src/sample-c1.json. The two PDFs of each paper sit next to
-its JSON (free-c1-uoe-student.pdf). Writes free/data/, free/photos/ and free/pdf/; then run build.py.
+its JSON (free-c1-uoe-student.pdf). Writes free/data/, free/photos/, free/sound/ and free/pdf/; then run build.py.
 """
 import argparse, json, os, shutil, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import publish_papers as U, publish_reading as R, publish_writing as W, publish_speaking as S
+import publish_papers as U, publish_reading as R, publish_writing as W, publish_speaking as S, publish_listening as L
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LEVEL = {"b2": "B2", "c1": "C1", "c2": "C2"}
@@ -26,7 +27,7 @@ def main():
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
     src = os.path.expanduser(a.src)
-    errs, out, pics, pdfs = [], {}, [], []
+    errs, out, pics, pdfs, snd = [], {}, [], [], []
     for p, lv in LEVEL.items():
         got = {}
         for kind, M in (("uoe", U), ("reading", R), ("writing", W), ("speaking", S)):
@@ -67,10 +68,17 @@ def main():
             ph.update(slot=sid, src="%s/%s.jpg" % (p, sid))
             pics.append((S.find_photo(os.path.join(src, "free-%s-photos" % p), sid), ph["src"]))
         out[p + "-s00"] = s
+        lid, f, sd = p + "-l00", os.path.join(src, "free-%s-listening.json" % p), os.path.join(src, "free-%s-sound" % p)
+        d, lost = L.convert(load(f), p, lid, sd)
+        errs += ["%s: %s" % (lid, x) for x in L.check(d, p)] + ["%s: no recording %s" % (lid, x) for x in lost]
+        out[lid] = dict(d, id=lid, pack=p, kind="listening", level=lv, name="Free test")
+        snd += [(os.path.join(sd, x), "%s/listening/%s/%s" % (p, lid, x)) for x in sorted(os.listdir(sd)) if x.endswith(".mp3")]
+        for who, name in (("student", "paper"), ("teacher", "answers")):
+            pdfs.append((os.path.join(src, "free-%s-listening-%s.pdf" % (p, who)), "free-%s-listening-%s.pdf" % (p, name)))
     if errs:
         print("\n".join(errs))
         sys.exit("%d problem(s). Nothing was written." % len(errs))
-    print("all checks pass: %d papers, %d photos, %d PDFs" % (len(out), len(pics), len(pdfs)))
+    print("all checks pass: %d papers, %d photos, %d recordings, %d PDFs" % (len(out), len(pics), len(snd), len(pdfs)))
     if a.check:
         return
     os.makedirs(os.path.join(ROOT, "free/data"), exist_ok=True)
@@ -80,10 +88,14 @@ def main():
         dst = os.path.join(ROOT, "free/photos", dst)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         S.save_photo(q, dst)
+    for q, dst in snd:
+        dst = os.path.join(ROOT, "free/sound", dst)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copyfile(q, dst)
     os.makedirs(os.path.join(ROOT, "free/pdf"), exist_ok=True)
     for q, name in pdfs:
         shutil.copyfile(q, os.path.join(ROOT, "free/pdf", name))
-    print("written to free/data, free/photos and free/pdf. Now run build.py")
+    print("written to free/data, free/photos, free/sound and free/pdf. Now run build.py")
 
 
 if __name__ == "__main__":

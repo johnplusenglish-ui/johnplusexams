@@ -769,7 +769,7 @@ function alertMsg(t){ var m = el('p', 'msg err', t); document.querySelector('mai
 
 /* The paper after this one in the same test, if the account has it. */
 function nextIn(ix, id){
-  if(FREE) return packOf(id) + (/writing|listening/.test(kindOf(id)) ? '-s00' : '-w00');
+  if(FREE) return packOf(id) + ({writing: '-l00', listening: '-s00'}[kindOf(id)] || '-w00');
   var n = numOf(id), want = {writing: ['listening', 'speaking'], listening: ['speaking']}[kindOf(id)] || ['writing'], out = '';
   want.forEach(function(w){ var hit = ix.filter(function(p){ return kindOf(p.id) === w && numOf(p.id) === n; })[0]; if(!out && hit) out = hit.id; }); return out;
 }
@@ -2029,7 +2029,7 @@ function readingPage(user){
   }
 }
 /* ---------- listening: the exam screen draws it; answers stay in this browser and each checked part is saved as a score ---------- */
-function listeningHref(id){ return '/app/listening.html?id=' + encodeURIComponent(id); }
+function listeningHref(id){ if(FREE) return '/free/' + packOf(id) + '/listening.html'; return '/app/listening.html?id=' + encodeURIComponent(id); }
 function lPartName(pack, n){ return (pack === 'b2' ? ['Short extracts', 'Sentence completion', 'Matching', 'Interview'] : ['Three extracts', 'Sentence completion', 'Interview or discussion', 'Matching'])[n - 1]; }
 function listeningPage(user){
   var id = qs('id'), gate = $('lgate'), pack = packOf(id), pk = PACKS[pack] || {};
@@ -2123,7 +2123,7 @@ function router(user){
 
 /* ---------- boot ---------- */
 function boot(){
-  if(FREE) return (function(){ document.body.setAttribute('data-lv', packOf(FREE)); var u = {email: '', id: 'free'}; if(PAGE === 'app-writing') writingPage(u); else if(PAGE === 'app-speaking') speakingPage(u); else reader(u); })();
+  if(FREE) return (function(){ document.body.setAttribute('data-lv', packOf(FREE)); var u = {email: '', id: 'free'}; if(PAGE === 'app-writing') writingPage(u); else if(PAGE === 'app-speaking') speakingPage(u); else if(PAGE === 'app-listening') listeningPage(u); else reader(u); })();
   /* each exam has its own colour: green for B2, blue for C1, purple for C2 */
   var lv0 = packOf(qs('id') || ''); if(PACKS[lv0]) document.body.setAttribute('data-lv', lv0);
   /* On the real site, no connection to the account means a script did not load: say so, never fall back to the demo. */
