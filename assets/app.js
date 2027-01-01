@@ -431,7 +431,7 @@ function bookCard(pack){
   /* The file name carries the edition: a new edition goes up beside the old one under the next number,
      then this line moves on. v2 was the first edition with the guide to the four parts; v3 follows John's
      review of the B2 papers (December 2026). */
-  var BOOK_ED = {b2: 'v5', c1: 'v6', c2: 'v10'};  /* the newest edition of each book in Supabase */
+  var BOOK_ED = {b2: 'v5', c1: 'v6', c2: 'v11'};  /* the newest edition of each book in Supabase */
   var path = pack + '/' + pack + '-use-of-english-book-' + (BOOK_ED[pack] || 'v3') + '.pdf', card = el('div', 'bookcard'); card.hidden = true;
   DB.pdf(path).then(function(){
     var pic = el('div', 'cover'), tx = el('div', 'tx');
